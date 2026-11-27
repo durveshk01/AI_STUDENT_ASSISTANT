@@ -1,9 +1,18 @@
-from typing import List
+from typing import List, Sequence
 import os
 from google import genai
 from google.genai import types
 from app.core.config import settings
 from .provider import AIProvider
+
+DEFAULT_FALLBACK_MODELS = (
+    "gemini-3.5-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3-flash-preview",
+    "gemini-3.6-flash",
+    "gemini-3.8-flash",
+)
 
 
 def _strip_json_fences(text: str) -> str:
@@ -16,7 +25,12 @@ def _strip_json_fences(text: str) -> str:
 
 
 class GeminiProvider(AIProvider):
-    def __init__(self, api_key: str, generation_model: str | None = None):
+    def __init__(
+        self,
+        api_key: str,
+        generation_model: str | None = None,
+        fallback_models: Sequence[str] | None = None,
+    ):
         self.client = genai.Client(
             api_key=api_key,
             http_options=types.HttpOptions(timeout=45000),
@@ -28,8 +42,54 @@ class GeminiProvider(AIProvider):
         self.generation_model = (
             generation_model
             or settings.GEMINI_GENERATION_MODEL
-            or os.getenv("GEMINI_GENERATION_MODEL", "gemini-3.8-flash")
+            or os.getenv("GEMINI_GENERATION_MODEL", "gemini-3.5-flash")
         )
+        configured_fallbacks = (
+            list(fallback_models)
+            if fallback_models is not None
+            else [
+                m.strip()
+                for m in settings.GEMINI_FALLBACK_MODELS.split(",")
+                if m.strip()
+            ]
+        )
+        self.fallback_models = configured_fallbacks or list(DEFAULT_FALLBACK_MODELS)
+
+    def _candidate_models(self) -> list[str]:
+        candidates: list[str] = []
+        for model in [self.generation_model, *self.fallback_models, *DEFAULT_FALLBACK_MODELS]:
+            if model and model not in candidates:
+                candidates.append(model)
+        return candidates
+
+    @staticmethod
+    def _is_retryable(exc: Exception) -> bool:
+        import httpx
+        from google.genai.errors import APIError
+
+        if isinstance(exc, httpx.TimeoutException):
+            return True
+        if isinstance(exc, APIError):
+            return exc.code in {404, 429, 500, 503, 504}
+        return isinstance(exc, ValueError)
+
+    @staticmethod
+    def _friendly_error(exc: Exception) -> str:
+        import httpx
+        from google.genai.errors import APIError
+
+        if isinstance(exc, httpx.TimeoutException):
+            return "The AI service timed out. Please try again shortly."
+        if isinstance(exc, APIError):
+            if exc.code == 429:
+                return "The AI service is temporarily rate-limited. Please try again in a moment."
+            if exc.code in {500, 503, 504}:
+                return "The AI service is temporarily busy. Please try again in a moment."
+        return str(exc)
+
+    @staticmethod
+    def _short_error(exc: Exception) -> str:
+        return str(exc).splitlines()[0][:120]
 
     def _call_with_retries(
         self,
@@ -67,6 +127,24 @@ class GeminiProvider(AIProvider):
                     flush=True,
                 )
                 time.sleep(delay)
+
+    def _call_with_model_fallback(self, operation: str, request_for_model):
+        """Try the primary model and automatically fail over across backup Flash models."""
+        last_error: Exception | None = None
+        for model in self._candidate_models():
+            try:
+                return request_for_model(model)
+            except Exception as exc:
+                if not self._is_retryable(exc):
+                    raise
+                last_error = exc
+                print(
+                    f"Gemini {operation} with {model} failed ({self._short_error(exc)}); "
+                    f"trying next model.",
+                    flush=True,
+                )
+        assert last_error is not None
+        raise RuntimeError(self._friendly_error(last_error)) from last_error
 
     def get_embeddings(self, texts: List[str]) -> List[List[float]]:
         # The new genai SDK might fail if we send too many in one batch.
@@ -106,35 +184,52 @@ class GeminiProvider(AIProvider):
         config = types.GenerateContentConfig(
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         )
-        response = self._call_with_retries(
-            "generation",
-            lambda: self.client.models.generate_content(
-                model=self.generation_model,
+
+        def _run(model: str) -> str:
+            response = self.client.models.generate_content(
+                model=model,
                 contents=full_prompt,
                 config=config,
-            ),
-        )
-        if not response.text:
-            raise ValueError("Gemini returned an empty response.")
-        return response.text
+            )
+            if not response.text:
+                raise ValueError(f"Gemini model {model} returned an empty response.")
+            return response.text
+
+        return self._call_with_model_fallback("generation", _run)
 
     def generate_answer_stream_sync(self, prompt: str, context: str):
-        """Synchronous streaming — safe to call from a sync def endpoint."""
+        """Synchronous streaming with model fallback before any text is yielded."""
         full_prompt = f"Context:\n{context}\n\nQuestion:\n{prompt}"
         config = types.GenerateContentConfig(
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         )
-        response = self._call_with_retries(
-            "streaming generation",
-            lambda: self.client.models.generate_content_stream(
-                model=self.generation_model,
-                contents=full_prompt,
-                config=config,
-            ),
-        )
-        for chunk in response:
-            if chunk.text:
-                yield chunk.text
+        last_error: Exception | None = None
+        for model in self._candidate_models():
+            yielded_any = False
+            try:
+                response = self.client.models.generate_content_stream(
+                    model=model,
+                    contents=full_prompt,
+                    config=config,
+                )
+                for chunk in response:
+                    if chunk.text:
+                        yielded_any = True
+                        yield chunk.text
+                if yielded_any:
+                    return
+                raise ValueError(f"Gemini model {model} returned an empty stream.")
+            except Exception as exc:
+                if yielded_any or not self._is_retryable(exc):
+                    raise
+                last_error = exc
+                print(
+                    f"Gemini streaming with {model} failed ({self._short_error(exc)}); "
+                    f"trying next model.",
+                    flush=True,
+                )
+        if last_error is not None:
+            raise RuntimeError(self._friendly_error(last_error)) from last_error
 
     async def generate_answer_stream(self, prompt: str, context: str):
         """Async streaming — uses the async client to avoid blocking the event loop."""
@@ -153,19 +248,19 @@ class GeminiProvider(AIProvider):
 
     def generate_structured(self, prompt: str, context: str, response_schema: type) -> any:
         full_prompt = f"Context:\n{context}\n\nPrompt:\n{prompt}"
-        response = self._call_with_retries(
-            "structured generation",
-            lambda: self.client.models.generate_content(
-                model=self.generation_model,
+
+        def _run(model: str):
+            response = self.client.models.generate_content(
+                model=model,
                 contents=full_prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
                     response_schema=response_schema,
                     automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
                 ),
-            ),
-        )
-        if not response.text:
-            raise ValueError("Gemini returned an empty structured response.")
-        # Parse the JSON response into the Pydantic model
-        return response_schema.model_validate_json(_strip_json_fences(response.text))
+            )
+            if not response.text:
+                raise ValueError(f"Gemini model {model} returned an empty structured response.")
+            return response_schema.model_validate_json(_strip_json_fences(response.text))
+
+        return self._call_with_model_fallback("structured generation", _run)

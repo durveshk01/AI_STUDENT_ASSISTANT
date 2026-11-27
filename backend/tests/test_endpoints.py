@@ -393,3 +393,73 @@ def test_strip_json_fences():
 
     assert _strip_json_fences('```json\n{"a": 1}\n```') == '{"a": 1}'
     assert _strip_json_fences('{"a": 1}') == '{"a": 1}'
+
+
+def test_gemini_provider_falls_back_on_503_during_stream_and_structured(monkeypatch):
+    from google.genai.errors import APIError
+    from app.ai.gemini_provider import GeminiProvider
+
+    provider = GeminiProvider(
+        api_key="test-key",
+        generation_model="gemini-3.8-flash",
+        fallback_models=["gemini-3.5-flash", "gemini-3.1-flash-lite"],
+    )
+
+    attempted = []
+
+    def fake_stream(*, model, contents, config):
+        attempted.append(model)
+        if model == "gemini-3.8-flash":
+            raise APIError(503, {"error": {"code": 503, "message": "Overloaded"}}, None)
+        return [SimpleNamespace(text="Fallback "), SimpleNamespace(text="works")]
+
+    monkeypatch.setattr(provider.client.models, "generate_content_stream", fake_stream)
+    chunks = list(provider.generate_answer_stream_sync("hi", "ctx"))
+    assert chunks == ["Fallback ", "works"]
+    assert attempted == ["gemini-3.8-flash", "gemini-3.5-flash"]
+
+    structured_attempts = []
+
+    def fake_generate(*, model, contents, config):
+        structured_attempts.append(model)
+        if model == "gemini-3.8-flash":
+            raise APIError(503, {"error": {"code": 503, "message": "Overloaded"}}, None)
+        return SimpleNamespace(
+            text=json.dumps(
+                {
+                    "questions": [
+                        {
+                            "question": "Q1?",
+                            "options": ["A", "B"],
+                            "correct_answer": 0,
+                            "explanation": "Exp",
+                            "topic": "T",
+                        }
+                    ]
+                }
+            )
+        )
+
+    monkeypatch.setattr(provider.client.models, "generate_content", fake_generate)
+    quiz = provider.generate_structured("q", "ctx", GeneratedQuiz)
+    assert len(quiz.questions) == 1
+    assert structured_attempts == ["gemini-3.8-flash", "gemini-3.5-flash"]
+
+
+def test_gemini_provider_raises_friendly_message_when_all_models_503(monkeypatch):
+    from google.genai.errors import APIError
+    from app.ai.gemini_provider import GeminiProvider
+
+    provider = GeminiProvider(
+        api_key="test-key",
+        generation_model="gemini-3.8-flash",
+        fallback_models=["gemini-3.5-flash"],
+    )
+
+    def always_503(*, model, contents, config):
+        raise APIError(503, {"error": {"code": 503, "message": "Overloaded"}}, None)
+
+    monkeypatch.setattr(provider.client.models, "generate_content_stream", always_503)
+    with pytest.raises(RuntimeError) as exc:
+        list(provider.generate_answer_stream_sync("hi", "ctx"))
+    assert "temporarily busy" in str(exc.value)

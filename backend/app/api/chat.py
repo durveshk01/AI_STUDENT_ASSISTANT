@@ -87,6 +87,10 @@ def chat(request: ChatRequest, db: Session = Depends(get_db), current_user: User
         raise HTTPException(status_code=400, detail="Message cannot be empty.")
 
     subject_id = request.subject_id
+    subject_name: str | None = None
+    document_name: str | None = None
+    document_status: str | None = None
+
     if subject_id:
         subject = db.query(Subject).filter(
             Subject.id == subject_id,
@@ -94,6 +98,7 @@ def chat(request: ChatRequest, db: Session = Depends(get_db), current_user: User
         ).first()
         if not subject:
             raise HTTPException(status_code=404, detail="Subject not found")
+        subject_name = subject.name
 
     if request.document_id:
         document = db.query(Document).filter(
@@ -103,6 +108,10 @@ def chat(request: ChatRequest, db: Session = Depends(get_db), current_user: User
         if not document or (subject_id and document.subject_id != subject_id):
             raise HTTPException(status_code=404, detail="Document not found in this subject")
         subject_id = subject_id or document.subject_id
+        document_name = document.filename
+        document_status = document.status
+        if not subject_name and document.subject:
+            subject_name = document.subject.name
 
     conversation = None
     history_lines: list[str] = []
@@ -154,6 +163,17 @@ def chat(request: ChatRequest, db: Session = Depends(get_db), current_user: User
         raise HTTPException(status_code=502, detail=f"Failed to retrieve study context: {exc}") from exc
 
     context_parts: list[str] = []
+    scope_lines: list[str] = []
+    if subject_name:
+        scope_lines.append(f"Selected Subject: {subject_name}")
+    if document_name:
+        scope_lines.append(f"Selected Document: {document_name}")
+        if document_status and document_status != "completed":
+            scope_lines.append(
+                f"Document Status: {document_status} (content extraction may not be finished yet)"
+            )
+    if scope_lines:
+        context_parts.append("\n".join(scope_lines))
     if history_lines:
         context_parts.append("Recent conversation:\n" + "\n".join(history_lines))
 

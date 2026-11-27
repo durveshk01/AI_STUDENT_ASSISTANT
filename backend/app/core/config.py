@@ -20,7 +20,11 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql://study_user:study_password@localhost:5432/study_assistant"
     OPENAI_API_KEY: str | None = None
     GEMINI_API_KEY: str | None = None
-    GEMINI_GENERATION_MODEL: str = "gemini-3.8-flash"
+    GEMINI_GENERATION_MODEL: str = "gemini-3.5-flash"
+    GEMINI_FALLBACK_MODELS: str = (
+        "gemini-3.5-flash,gemini-3.1-flash-lite,gemini-3.5-flash-lite,"
+        "gemini-3-flash-preview,gemini-3.6-flash,gemini-3.8-flash"
+    )
     ANTHROPIC_API_KEY: str | None = None
     # Generate a private per-process development key instead of using a known default.
     # Render supplies a stable generated JWT_SECRET through render.yaml.

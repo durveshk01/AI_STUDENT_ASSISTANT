@@ -5,9 +5,15 @@ import logging
 
 def get_ai_provider() -> AIProvider:
     if settings.GEMINI_API_KEY:
+        fallback_models = [
+            m.strip()
+            for m in settings.GEMINI_FALLBACK_MODELS.split(",")
+            if m.strip()
+        ]
         return GeminiProvider(
             api_key=settings.GEMINI_API_KEY,
             generation_model=settings.GEMINI_GENERATION_MODEL,
+            fallback_models=fallback_models,
         )
     # Could add OpenAI or Anthropic here
     
