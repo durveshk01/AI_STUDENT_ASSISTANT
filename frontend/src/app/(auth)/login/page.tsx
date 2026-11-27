@@ -96,6 +96,7 @@ export default function LoginPage() {
             <input
               id="login-email"
               type="email"
+              autoComplete="email"
               required
               className="w-full px-3 py-2 mt-1 border rounded-md"
               value={email}
@@ -107,6 +108,7 @@ export default function LoginPage() {
             <input
               id="login-password"
               type="password"
+              autoComplete="current-password"
               required
               className="w-full px-3 py-2 mt-1 border rounded-md"
               value={password}

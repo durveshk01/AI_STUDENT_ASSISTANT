@@ -48,7 +48,10 @@ def generate_quiz(request: QuizGenerateRequest, db: Session = Depends(get_db), c
     context_str = "\n".join([c.text for c in chunks])
     
     # Call AI
-    ai_provider = get_ai_provider()
+    try:
+        ai_provider = get_ai_provider()
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     prompt = f"Generate a {request.num_questions}-question multiple choice quiz with {request.difficulty} difficulty based on the provided material. Return JSON matching the schema."
     
     try:
@@ -59,6 +62,12 @@ def generate_quiz(request: QuizGenerateRequest, db: Session = Depends(get_db), c
     if not generated.questions:
         raise HTTPException(status_code=502, detail="The AI returned an empty quiz. Please try generating it again.")
 
+    valid_questions = [
+        q for q in generated.questions if len(q.options) >= 2 and 0 <= q.correct_answer < len(q.options)
+    ]
+    if not valid_questions:
+        raise HTTPException(status_code=502, detail="The AI returned invalid quiz questions. Please try generating it again.")
+
     # Save to DB
     quiz = Quiz(
         title=f"Quiz - {request.difficulty}",
@@ -66,13 +75,13 @@ def generate_quiz(request: QuizGenerateRequest, db: Session = Depends(get_db), c
         document_id=request.document_id,
         user_id=current_user.id,
         difficulty=request.difficulty,
-        num_questions=len(generated.questions)
+        num_questions=len(valid_questions)
     )
     db.add(quiz)
     db.commit()
     db.refresh(quiz)
     
-    for q in generated.questions:
+    for q in valid_questions:
         db_q = QuizQuestion(
             quiz_id=quiz.id,
             question_text=q.question,
@@ -112,19 +121,17 @@ def submit_quiz(quiz_id: str, submission: QuizSubmitRequest, db: Session = Depen
         
     score = 0
     explanations = []
-    
-    question_map = {q.id: q for q in quiz.questions}
-    
-    for ans in submission.answers:
-        q = question_map.get(ans.question_id)
-        if q:
-            if q.correct_answer_index == ans.selected_option:
-                score += 1
-            explanations.append({
-                "question_id": q.id,
-                "correct_index": q.correct_answer_index,
-                "explanation": q.explanation
-            })
+    submitted_answers = {ans.question_id: ans.selected_option for ans in submission.answers}
+
+    for q in quiz.questions:
+        selected = submitted_answers.get(q.id)
+        if selected is not None and q.correct_answer_index == selected:
+            score += 1
+        explanations.append({
+            "question_id": q.id,
+            "correct_index": q.correct_answer_index,
+            "explanation": q.explanation or "",
+        })
             
     attempt = QuizAttempt(
         quiz_id=quiz.id,

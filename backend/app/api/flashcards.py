@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from app.database.session import get_db
 from app.models.flashcard import FlashcardDeck, Flashcard
@@ -14,6 +14,38 @@ from app.rag.search import semantic_search
 from app.ai.factory import get_ai_provider
 
 router = APIRouter()
+
+
+@router.get("", response_model=List[FlashcardDeckResponse])
+@router.get("/", response_model=List[FlashcardDeckResponse], include_in_schema=False)
+def get_flashcard_decks(
+    subject_id: str | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    query = db.query(FlashcardDeck).filter(FlashcardDeck.user_id == current_user.id)
+    if subject_id:
+        query = query.filter(FlashcardDeck.subject_id == subject_id)
+    return query.order_by(FlashcardDeck.created_at.desc()).all()
+
+
+@router.delete("/{deck_id}")
+def delete_flashcard_deck(
+    deck_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    deck = (
+        db.query(FlashcardDeck)
+        .filter(FlashcardDeck.id == deck_id, FlashcardDeck.user_id == current_user.id)
+        .first()
+    )
+    if not deck:
+        raise HTTPException(status_code=404, detail="Flashcard deck not found")
+    db.delete(deck)
+    db.commit()
+    return {"message": "Flashcard deck deleted successfully"}
+
 
 @router.post("/generate", response_model=FlashcardDeckResponse)
 def generate_flashcards(request: FlashcardGenerateRequest, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
@@ -46,7 +78,10 @@ def generate_flashcards(request: FlashcardGenerateRequest, db: Session = Depends
         
     context_str = "\n".join([c.text for c in chunks])
     
-    ai_provider = get_ai_provider()
+    try:
+        ai_provider = get_ai_provider()
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     prompt = f"Generate {request.num_cards} flashcards based on the provided material. The front should be a question or term, and the back should be the answer or definition. Return JSON."
     
     try:
@@ -57,8 +92,9 @@ def generate_flashcards(request: FlashcardGenerateRequest, db: Session = Depends
     if not generated.cards:
         raise HTTPException(status_code=502, detail="The AI returned no flashcards. Please try generating the deck again.")
 
+    now = datetime.now(timezone.utc)
     deck = FlashcardDeck(
-        title=f"Flashcards generated on {datetime.now().strftime('%Y-%m-%d')}",
+        title=f"{subject.name} ({now.strftime('%Y-%m-%d')})",
         subject_id=request.subject_id,
         user_id=current_user.id
     )
@@ -94,7 +130,7 @@ def review_card(card_id: str, request: ReviewRequest, db: Session = Depends(get_
         
     # Schedule next review
     days_to_add = 2 ** (card.box - 1)
-    card.next_review = datetime.now() + timedelta(days=days_to_add)
+    card.next_review = datetime.now(timezone.utc) + timedelta(days=days_to_add)
     
     db.commit()
     return {"message": "Review saved"}

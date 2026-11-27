@@ -13,7 +13,8 @@ class FlashcardDeck(Base):
     user_id = Column(String, ForeignKey("users.id"), nullable=False)
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
-    
+
+    subject = relationship("Subject", back_populates="flashcard_decks")
     cards = relationship("Flashcard", back_populates="deck", cascade="all, delete-orphan")
 
 class Flashcard(Base):

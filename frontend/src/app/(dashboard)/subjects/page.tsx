@@ -10,16 +10,19 @@ import { Book, Plus, Trash2, Upload, Sparkles } from "lucide-react";
 export default function SubjectsPage() {
   const [subjects, setSubjects] = useState<SubjectResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   const [newSubject, setNewSubject] = useState({ name: "", description: "" });
   const [syllabusUploading, setSyllabusUploading] = useState<string | null>(null);
 
   const loadSubjects = async () => {
     try {
+      setError("");
       const data = await fetchApi<SubjectResponse[]>("/api/subjects");
       setSubjects(data);
     } catch (err) {
       console.error(err);
+      setError(err instanceof Error ? err.message : "Failed to load subjects.");
     } finally {
       setLoading(false);
     }
@@ -33,7 +36,10 @@ export default function SubjectsPage() {
         const data = await fetchApi<SubjectResponse[]>("/api/subjects");
         if (active) setSubjects(data);
       } catch (err) {
-        if (active) console.error(err);
+        if (active) {
+          console.error(err);
+          setError(err instanceof Error ? err.message : "Failed to load subjects.");
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -48,7 +54,8 @@ export default function SubjectsPage() {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSubject.name.trim()) return;
-    
+    setError("");
+
     try {
       await fetchApi("/api/subjects", {
         method: "POST",
@@ -56,24 +63,25 @@ export default function SubjectsPage() {
       });
       setNewSubject({ name: "", description: "" });
       setIsCreating(false);
-      loadSubjects();
+      await loadSubjects();
     } catch (err) {
       console.error(err);
+      setError(err instanceof Error ? err.message : "Failed to create subject.");
     }
   };
 
-  const handleDelete = async (e: React.MouseEvent, id: string) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const handleDelete = async (id: string) => {
     if (!confirm("Are you sure you want to delete this subject?")) return;
-    
+    setError("");
+
     try {
       await fetchApi(`/api/subjects/${id}`, {
         method: "DELETE",
       });
-      loadSubjects();
+      await loadSubjects();
     } catch (err) {
       console.error(err);
+      setError(err instanceof Error ? err.message : "Failed to delete subject.");
     }
   };
 
@@ -122,6 +130,12 @@ export default function SubjectsPage() {
         </Button>
       </div>
 
+      {error && (
+        <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
       {isCreating && (
         <form onSubmit={handleCreate} className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 space-y-4">
           <h2 className="font-bold text-lg">New Subject</h2>
@@ -167,20 +181,22 @@ export default function SubjectsPage() {
           {subjects.map((subject, idx) => {
             const color = colors[idx % colors.length];
             return (
-              <div key={subject.id} className={`${color.bg} rounded-xl border-2 ${color.border} ${color.hover} transition-all hover:shadow-lg group`}>
+              <div key={subject.id} className={`relative ${color.bg} rounded-xl border-2 ${color.border} ${color.hover} transition-all hover:shadow-lg group`}>
+                <button
+                  type="button"
+                  aria-label={`Delete ${subject.name}`}
+                  onClick={() => handleDelete(subject.id)}
+                  className="absolute top-5 right-5 z-10 text-gray-400 hover:text-red-500 p-1 transition-colors"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
                 <Link href={`/subjects/${subject.id}`} className="block p-6">
                   <div className="flex justify-between items-start mb-3">
                     <div className={`p-2 rounded-lg ${color.icon}`}>
                       <Book className="w-5 h-5" />
                     </div>
-                    <button 
-                      onClick={(e) => handleDelete(e, subject.id)}
-                      className="text-gray-300 hover:text-red-500 p-1 transition-colors"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
                   </div>
-                  <h3 className="font-bold text-lg text-gray-900 group-hover:text-blue-600 transition-colors mb-1">{subject.name}</h3>
+                  <h3 className="font-bold text-lg text-gray-900 group-hover:text-blue-600 transition-colors mb-1 pr-6">{subject.name}</h3>
                   <p className="text-gray-500 text-sm line-clamp-2">{subject.description || "No description"}</p>
                   
                 </Link>

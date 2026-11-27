@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from fastapi.security import OAuth2PasswordRequestForm
 from typing import Any
@@ -33,22 +34,30 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)) -> Any:
     """
     Register a new user and seed demo subjects.
     """
-    if user_in.email.lower() == DEMO_USER_EMAIL:
+    normalized_email = user_in.email.strip().lower()
+    if normalized_email == DEMO_USER_EMAIL:
         raise HTTPException(status_code=400, detail="This email is reserved for the public demo account.")
 
-    user = db.query(User).filter(User.email == user_in.email).first()
+    user = db.query(User).filter(func.lower(User.email) == normalized_email).first()
     if user:
         raise HTTPException(
             status_code=400,
             detail="The user with this email already exists in the system.",
         )
     user = User(
-        email=user_in.email,
+        email=normalized_email,
         hashed_password=get_password_hash(user_in.password),
         name=user_in.name,
     )
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail="The user with this email already exists in the system.",
+        )
     db.refresh(user)
 
     # Seed demo subjects for the new user
@@ -107,7 +116,8 @@ def login(db: Session = Depends(get_db), form_data: OAuth2PasswordRequestForm = 
     """
     OAuth2 compatible token login, get an access token for future requests
     """
-    user = db.query(User).filter(User.email == form_data.username).first()
+    normalized_email = form_data.username.strip().lower()
+    user = db.query(User).filter(func.lower(User.email) == normalized_email).first()
     if len(form_data.password.encode("utf-8")) > 72 or not user or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(status_code=400, detail="Incorrect email or password")
     

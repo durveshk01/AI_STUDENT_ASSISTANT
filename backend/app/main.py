@@ -1,18 +1,57 @@
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from app.api.auth import router as auth_router
 from app.database.base import Base
 from app.database.session import engine
 from app.core.config import settings
 from sqlalchemy import text
 
+
+def _ensure_embedding_dimension(conn) -> None:
+    """Align existing PostgreSQL document_chunks.embedding column with Vector(3072)."""
+    if conn.dialect.name != "postgresql":
+        return
+
+    row = conn.execute(
+        text(
+            """
+            SELECT format_type(a.atttypid, a.atttypmod)
+            FROM pg_attribute a
+            JOIN pg_class c ON a.attrelid = c.oid
+            JOIN pg_namespace n ON c.relnamespace = n.oid
+            WHERE n.nspname = current_schema()
+              AND c.relname = 'document_chunks'
+              AND a.attname = 'embedding'
+              AND NOT a.attisdropped
+            """
+        )
+    ).first()
+    if row and row[0] and row[0] != "vector(3072)":
+        conn.execute(
+            text(
+                """
+                UPDATE documents
+                SET status = 'failed'
+                WHERE id IN (SELECT DISTINCT document_id FROM document_chunks)
+                """
+            )
+        )
+        conn.execute(text("DELETE FROM document_chunks"))
+        conn.execute(
+            text("ALTER TABLE document_chunks ALTER COLUMN embedding TYPE vector(3072)")
+        )
+
+
 def initialize_database() -> None:
     """Prepare the required PostgreSQL extension and tables before serving requests."""
     with engine.connect() as conn:
-        conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+        if conn.dialect.name == "postgresql":
+            conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+        _ensure_embedding_dimension(conn)
         conn.commit()
     Base.metadata.create_all(bind=engine)
 
@@ -28,6 +67,15 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(_request: Request, exc: Exception) -> JSONResponse:
+    """Ensure unhandled exceptions still travel through CORSMiddleware with a JSON body."""
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error"},
+    )
 
 # CORS configuration
 origins = [

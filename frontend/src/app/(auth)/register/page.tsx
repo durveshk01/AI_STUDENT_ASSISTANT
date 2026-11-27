@@ -60,6 +60,7 @@ export default function RegisterPage() {
             <input
               id="register-name"
               type="text"
+              autoComplete="name"
               required
               className="w-full px-3 py-2 mt-1 border rounded-md"
               value={name}
@@ -71,6 +72,7 @@ export default function RegisterPage() {
             <input
               id="register-email"
               type="email"
+              autoComplete="email"
               required
               className="w-full px-3 py-2 mt-1 border rounded-md"
               value={email}
@@ -82,6 +84,7 @@ export default function RegisterPage() {
             <input
               id="register-password"
               type="password"
+              autoComplete="new-password"
               required
               minLength={8}
               maxLength={72}

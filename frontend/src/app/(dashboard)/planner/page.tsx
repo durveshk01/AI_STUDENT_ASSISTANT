@@ -10,6 +10,7 @@ export default function PlannerPage() {
   const [subjects, setSubjects] = useState<SubjectResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [plan, setPlan] = useState<StudyPlanResponse["plan"] | null>(null);
+  const [error, setError] = useState("");
   
   const [formData, setFormData] = useState({
     exam_date: "",
@@ -34,6 +35,7 @@ export default function PlannerPage() {
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setError("");
     
     // Convert subject IDs to names for the AI prompt
     const subjectNames = formData.subjects.map(id => {
@@ -52,7 +54,7 @@ export default function PlannerPage() {
       setPlan(result.plan);
     } catch (err) {
       console.error(err);
-      alert("Failed to generate plan. Please try again.");
+      setError(err instanceof Error ? err.message : "Failed to generate plan. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -71,6 +73,12 @@ export default function PlannerPage() {
     <div className="space-y-6">
       <h1 className="text-3xl font-bold">AI Study Planner</h1>
       <p className="text-gray-600">Generate a personalized, day-by-day study schedule to hit your target score.</p>
+
+      {error && (
+        <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Form */}
@@ -101,7 +109,10 @@ export default function PlannerPage() {
                   required
                   className="w-full pl-10 pr-3 py-2 border rounded-md"
                   value={formData.available_hours_per_day}
-                  onChange={(e) => setFormData({...formData, available_hours_per_day: parseFloat(e.target.value)})}
+                  onChange={(e) => {
+                    const parsed = parseFloat(e.target.value);
+                    setFormData({ ...formData, available_hours_per_day: Number.isNaN(parsed) ? 0.5 : parsed });
+                  }}
                 />
               </div>
             </div>

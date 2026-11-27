@@ -5,7 +5,10 @@ import logging
 
 def get_ai_provider() -> AIProvider:
     if settings.GEMINI_API_KEY:
-        return GeminiProvider(api_key=settings.GEMINI_API_KEY)
+        return GeminiProvider(
+            api_key=settings.GEMINI_API_KEY,
+            generation_model=settings.GEMINI_GENERATION_MODEL,
+        )
     # Could add OpenAI or Anthropic here
     
     logging.warning("No AI API Key provided in environment variables. Falling back to dummy.")

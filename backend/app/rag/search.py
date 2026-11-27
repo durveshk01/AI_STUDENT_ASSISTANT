@@ -1,4 +1,4 @@
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from typing import List
 from app.models.document_chunk import DocumentChunk
 from app.ai.factory import get_ai_provider
@@ -10,7 +10,11 @@ def semantic_search(db: Session, user_id: str, query: str, subject_id: str = Non
     query_embedding = ai_provider.get_embeddings([query])[0]
     
     # Base query filtered by user
-    db_query = db.query(DocumentChunk).filter(DocumentChunk.user_id == user_id)
+    db_query = (
+        db.query(DocumentChunk)
+        .options(joinedload(DocumentChunk.document))
+        .filter(DocumentChunk.user_id == user_id)
+    )
     
     if subject_id:
         db_query = db_query.filter(DocumentChunk.subject_id == subject_id)

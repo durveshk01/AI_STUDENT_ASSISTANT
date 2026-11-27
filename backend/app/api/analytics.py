@@ -11,7 +11,8 @@ from app.api.deps import get_current_user
 
 router = APIRouter()
 
-@router.get("/")
+@router.get("")
+@router.get("/", include_in_schema=False)
 def get_analytics(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     subjects_count = db.query(Subject).filter(Subject.user_id == current_user.id).count()
     docs_count = db.query(Document).filter(Document.user_id == current_user.id).count()

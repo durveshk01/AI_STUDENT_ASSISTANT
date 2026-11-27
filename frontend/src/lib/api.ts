@@ -1,6 +1,31 @@
 const DEFAULT_API_URL = "http://localhost:8000";
-const API_REQUEST_TIMEOUT_MS = 90_000;
+export const API_REQUEST_TIMEOUT_MS = 90_000;
 const API_WAKE_TIMEOUT_MS = 75_000;
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+export function formatRequestError(error: unknown, timedOut = false): Error {
+  if (timedOut) {
+    return new Error(
+      "The Study Assistant API did not respond in time. It may be waking up or temporarily unavailable. Please try again.",
+    );
+  }
+  if (error instanceof TypeError) {
+    return new Error("Could not reach the Study Assistant API. Check your connection and try again.");
+  }
+  if (error instanceof Error) {
+    return error;
+  }
+  return new Error("An unexpected error occurred. Please try again.");
+}
 
 export function getApiUrl(path: string): string {
   if (/^https?:\/\//i.test(path)) return path;
@@ -105,23 +130,18 @@ export async function fetchApi<T = unknown>(path: string, options: RequestInit =
 
     if (!response.ok) {
       if (response.status >= 500) {
-        throw new Error(
+        throw new ApiError(
           `The Study Assistant API is temporarily unavailable (HTTP ${response.status}). Please try again shortly.`,
+          response.status,
         );
       }
-      throw new Error(getErrorMessage(payload, response.status));
+      throw new ApiError(getErrorMessage(payload, response.status), response.status);
     }
 
     return payload as T;
   } catch (error) {
-    if (timedOut) {
-      throw new Error("The Study Assistant API did not respond in time. It may be waking up or temporarily unavailable. Please try again.");
-    }
-    if (externalSignal?.aborted) throw error;
-    if (error instanceof TypeError) {
-      throw new Error("Could not reach the Study Assistant API. Check your connection and try again.");
-    }
-    throw error;
+    if (externalSignal?.aborted && !timedOut) throw error;
+    throw formatRequestError(error, timedOut);
   } finally {
     clearTimeout(timeoutId);
     externalSignal?.removeEventListener("abort", abortWithExternalSignal);

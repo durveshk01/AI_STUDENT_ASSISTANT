@@ -24,6 +24,7 @@ from app.services.file_storage import (
 router = APIRouter()
 
 UPLOAD_DIR = "uploads"
+MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 
@@ -35,7 +36,8 @@ def _detach_document_quizzes(db: Session, document_id: str) -> None:
     )
 
 
-@router.get("/", response_model=List[DocumentResponse])
+@router.get("", response_model=List[DocumentResponse])
+@router.get("/", response_model=List[DocumentResponse], include_in_schema=False)
 def get_documents(subject_id: str | None = None, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     query = db.query(Document).filter(Document.user_id == current_user.id)
     if subject_id:
@@ -66,6 +68,10 @@ async def upload_document(
     file.file.seek(0, os.SEEK_END)
     file_size = file.file.tell()
     file.file.seek(0)
+    if file_size <= 0:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+    if file_size > MAX_FILE_SIZE_BYTES:
+        raise HTTPException(status_code=413, detail="File exceeds the 50 MB size limit.")
 
     if remote_storage_enabled():
         file_path = f"{current_user.id}/{unique_filename}"
@@ -91,7 +97,7 @@ async def upload_document(
         await asyncio.to_thread(write_file)
 
     db_document = Document(
-        filename=file.filename,
+        filename=file.filename or f"document{extension}",
         file_path=file_path,
         file_type=file.content_type or 'application/octet-stream',
         file_size=file_size,
@@ -183,14 +189,28 @@ def summarize_document(document_id: str, db: Session = Depends(get_db), current_
     document = db.query(Document).filter(Document.id == document_id, Document.user_id == current_user.id).first()
     if not document:
         raise HTTPException(status_code=404, detail="Document not found")
-        
-    chunks = db.query(DocumentChunk).filter(DocumentChunk.document_id == document_id).limit(20).all()
+    if document.status != "completed":
+        raise HTTPException(
+            status_code=409,
+            detail=f"This document is {document.status}. Wait for processing to finish before summarizing.",
+        )
+
+    chunks = (
+        db.query(DocumentChunk)
+        .filter(DocumentChunk.document_id == document_id)
+        .order_by(DocumentChunk.chunk_index.asc())
+        .limit(20)
+        .all()
+    )
     if not chunks:
         raise HTTPException(status_code=400, detail="No processed content found for this document.")
     
     context_str = "\n".join([c.text for c in chunks])
     
-    ai_provider = get_ai_provider()
+    try:
+        ai_provider = get_ai_provider()
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     prompt = "Summarize the following document content. Include Overview, Key Concepts, and Important Definitions. Return markdown format."
     
     try:

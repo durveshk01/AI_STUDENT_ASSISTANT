@@ -70,7 +70,8 @@ def delete_file(object_key: str) -> None:
             json={"prefixes": [object_key]},
             headers=_headers(key),
         )
-        response.raise_for_status()
+        if response.status_code != 404:
+            response.raise_for_status()
 
 
 def file_exists(object_key: str) -> bool:

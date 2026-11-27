@@ -16,12 +16,14 @@ from app.services.file_storage import delete_file
 
 router = APIRouter()
 
-@router.get("/", response_model=List[SubjectResponse])
+@router.get("", response_model=List[SubjectResponse])
+@router.get("/", response_model=List[SubjectResponse], include_in_schema=False)
 def get_subjects(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     subjects = db.query(Subject).filter(Subject.user_id == current_user.id).all()
     return subjects
 
-@router.post("/", response_model=SubjectResponse)
+@router.post("", response_model=SubjectResponse)
+@router.post("/", response_model=SubjectResponse, include_in_schema=False)
 def create_subject(subject: SubjectCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     db_subject = Subject(**subject.model_dump(), user_id=current_user.id)
     db.add(db_subject)

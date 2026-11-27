@@ -35,8 +35,11 @@ class StudyPlanResponse(BaseModel):
 
 @router.post("/generate", response_model=StudyPlanResponse)
 def generate_study_plan(request: StudyPlanRequest, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    ai_provider = get_ai_provider()
-    
+    try:
+        ai_provider = get_ai_provider()
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
     prompt = f"""
     Generate a personalized study plan based on the following:
     - Exam Date: {request.exam_date}
@@ -50,6 +53,10 @@ def generate_study_plan(request: StudyPlanRequest, db: Session = Depends(get_db)
     
     try:
         generated = ai_provider.generate_structured(prompt, "You are an expert study planner.", StudySchedule)
-        return {"plan": generated.model_dump()}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to generate study plan: {e}")
+
+    if not generated.schedule:
+        raise HTTPException(status_code=502, detail="The AI returned an empty study plan. Please try again.")
+
+    return {"plan": generated.model_dump()}

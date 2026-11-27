@@ -1,6 +1,7 @@
-from pydantic import BaseModel, ConfigDict
+import json
+from pydantic import BaseModel, ConfigDict, field_validator
 from datetime import datetime
-from typing import List, Optional
+from typing import Any, List, Optional
 
 class Source(BaseModel):
     document_id: str
@@ -11,6 +12,19 @@ class MessageBase(BaseModel):
     role: str
     content: str
     sources: Optional[List[Source]] = None
+
+    @field_validator("sources", mode="before")
+    @classmethod
+    def parse_sources(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            if not value.strip():
+                return None
+            try:
+                parsed = json.loads(value)
+                return parsed if isinstance(parsed, list) else None
+            except json.JSONDecodeError:
+                return None
+        return value
 
 class MessageCreate(MessageBase):
     pass

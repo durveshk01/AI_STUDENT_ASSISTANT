@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { fetchApi } from "@/lib/api";
 import type { DocumentResponse, SubjectResponse } from "@/lib/types";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { FileText, ArrowLeft, Upload, Trash2 } from "lucide-react";
+import { FileText, ArrowLeft, Upload, Trash2, Sparkles, X } from "lucide-react";
 import Link from "next/link";
+import ReactMarkdown from "react-markdown";
 
 export default function SubjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
@@ -18,19 +19,18 @@ export default function SubjectDetailPage({ params }: { params: Promise<{ id: st
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [summarizingId, setSummarizingId] = useState<string | null>(null);
+  const [summaryData, setSummaryData] = useState<{ filename: string; content: string } | null>(null);
+  const [error, setError] = useState("");
 
-  const loadData = async () => {
+  const refreshDocuments = async () => {
     try {
-      const subjectData = await fetchApi<SubjectResponse>(`/api/subjects/${subjectId}`);
-      setSubject(subjectData);
-      
+      setError("");
       const docsData = await fetchApi<DocumentResponse[]>(`/api/documents?subject_id=${subjectId}`);
       setDocuments(docsData);
     } catch (err) {
       console.error(err);
-      router.push("/subjects");
-    } finally {
-      setLoading(false);
+      setError(err instanceof Error ? err.message : "Failed to refresh documents.");
     }
   };
 
@@ -78,6 +78,7 @@ export default function SubjectDetailPage({ params }: { params: Promise<{ id: st
     if (!file) return;
 
     setUploading(true);
+    setError("");
     const formData = new FormData();
     formData.append("file", file);
     formData.append("subject_id", subjectId);
@@ -87,10 +88,10 @@ export default function SubjectDetailPage({ params }: { params: Promise<{ id: st
         method: "POST",
         body: formData,
       });
-      await loadData();
+      await refreshDocuments();
     } catch (err) {
       console.error("Upload error:", err);
-      alert(err instanceof Error ? err.message : "Failed to upload document");
+      setError(err instanceof Error ? err.message : "Failed to upload document");
     } finally {
       setUploading(false);
       input.value = "";
@@ -99,23 +100,41 @@ export default function SubjectDetailPage({ params }: { params: Promise<{ id: st
 
   const handleDelete = async (docId: string) => {
     if (!confirm("Delete this document?")) return;
+    setError("");
     try {
       await fetchApi(`/api/documents/${docId}`, { method: "DELETE" });
-      loadData();
+      await refreshDocuments();
     } catch (err) {
       console.error(err);
+      setError(err instanceof Error ? err.message : "Failed to delete document.");
     }
   };
 
   const handleRetry = async (docId: string) => {
     setRetryingId(docId);
+    setError("");
     try {
       await fetchApi(`/api/documents/${docId}/retry`, { method: "POST" });
-      await loadData();
+      await refreshDocuments();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Could not retry document processing.");
+      setError(err instanceof Error ? err.message : "Could not retry document processing.");
     } finally {
       setRetryingId(null);
+    }
+  };
+
+  const handleSummarize = async (doc: DocumentResponse) => {
+    setSummarizingId(doc.id);
+    setError("");
+    try {
+      const data = await fetchApi<{ summary: string }>(`/api/documents/${doc.id}/summarize`, {
+        method: "POST",
+      });
+      setSummaryData({ filename: doc.filename, content: data.summary });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not summarize document.");
+    } finally {
+      setSummarizingId(null);
     }
   };
 
@@ -133,6 +152,33 @@ export default function SubjectDetailPage({ params }: { params: Promise<{ id: st
         <p className="text-gray-600 mt-1">{subject.description}</p>
       </div>
 
+      {error && (
+        <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
+      {summaryData && (
+        <div className="bg-blue-50/50 border border-blue-200 rounded-xl p-6 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-bold text-lg text-blue-950 flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-blue-600" /> Summary: {summaryData.filename}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setSummaryData(null)}
+              className="text-gray-500 hover:text-gray-800 p-1"
+              aria-label="Close summary"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="text-sm text-gray-800 leading-relaxed space-y-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_h1]:font-bold [&_h1]:text-base [&_h2]:font-bold [&_h2]:text-sm [&_h3]:font-semibold">
+            <ReactMarkdown>{summaryData.content}</ReactMarkdown>
+          </div>
+        </div>
+      )}
+
       <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-xl font-bold">Study Materials</h2>
@@ -146,7 +192,7 @@ export default function SubjectDetailPage({ params }: { params: Promise<{ id: st
               accept=".pdf,.txt,.docx"
               disabled={uploading}
             />
-            <label htmlFor="file-upload">
+            <label htmlFor="file-upload" className={uploading ? "pointer-events-none opacity-60" : ""}>
               <span className={`cursor-pointer ${buttonVariants()}`}>
                   <Upload className="w-4 h-4 mr-2" />
                   {uploading ? "Uploading..." : "Upload Document"}
@@ -176,7 +222,7 @@ export default function SubjectDetailPage({ params }: { params: Promise<{ id: st
                     <div className="text-xs text-gray-500 flex gap-2">
                       <span>{(doc.file_size / 1024 / 1024).toFixed(2)} MB</span>
                       <span>•</span>
-                      <span className={`capitalize ${doc.status === 'completed' ? 'text-green-600' : 'text-orange-500'}`}>
+                      <span className={`capitalize ${doc.status === 'completed' ? 'text-green-600' : doc.status === 'failed' ? 'text-red-600' : 'text-orange-500'}`}>
                         {doc.status}
                       </span>
                     </div>
@@ -184,6 +230,11 @@ export default function SubjectDetailPage({ params }: { params: Promise<{ id: st
                 </div>
                 
                 <div className="flex gap-2">
+                  {doc.status === "completed" && (
+                    <Button variant="outline" size="sm" onClick={() => handleSummarize(doc)} disabled={summarizingId === doc.id}>
+                      {summarizingId === doc.id ? "Summarizing..." : "Summarize"}
+                    </Button>
+                  )}
                   {(doc.status === "failed" || doc.status === "completed") && (
                     <Button variant="outline" size="sm" onClick={() => handleRetry(doc.id)} disabled={retryingId === doc.id}>
                       {retryingId === doc.id ? "Processing..." : doc.status === "failed" ? "Retry processing" : "Reindex"}

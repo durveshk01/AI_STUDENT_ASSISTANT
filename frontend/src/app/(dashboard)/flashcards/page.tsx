@@ -4,13 +4,15 @@ import { useState, useEffect } from "react";
 import { fetchApi } from "@/lib/api";
 import type { FlashcardDeckResponse, SubjectResponse } from "@/lib/types";
 import { Button } from "@/components/ui/button";
-import { BrainCircuit, ChevronLeft } from "lucide-react";
+import { BrainCircuit, ChevronLeft, Trash2 } from "lucide-react";
 
 export default function FlashcardsPage() {
   const [subjects, setSubjects] = useState<SubjectResponse[]>([]);
+  const [savedDecks, setSavedDecks] = useState<FlashcardDeckResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [deck, setDeck] = useState<FlashcardDeckResponse | null>(null);
-  
+  const [error, setError] = useState("");
+
   // Study session state
   const [studying, setStudying] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -22,25 +24,38 @@ export default function FlashcardsPage() {
   });
 
   useEffect(() => {
-    const loadSubjects = async () => {
+    let active = true;
+    const loadInitial = async () => {
       try {
-        const data = await fetchApi<SubjectResponse[]>("/api/subjects");
-        setSubjects(data);
-        if (data.length > 0) {
-          setFormData(prev => ({ ...prev, subject_id: data[0].id }));
+        const [subjectData, decksData] = await Promise.all([
+          fetchApi<SubjectResponse[]>("/api/subjects"),
+          fetchApi<FlashcardDeckResponse[]>("/api/flashcards"),
+        ]);
+        if (!active) return;
+        setSubjects(subjectData);
+        setSavedDecks(decksData);
+        if (subjectData.length > 0) {
+          setFormData(prev => ({ ...prev, subject_id: subjectData[0].id }));
         }
       } catch (err) {
-        console.error(err);
+        if (active) {
+          console.error(err);
+          setError(err instanceof Error ? err.message : "Failed to load flashcards data.");
+        }
       }
     };
-    loadSubjects();
+    void loadInitial();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.subject_id) return alert("Select a subject");
-    
+    if (!formData.subject_id) return setError("Select a subject");
+
     setLoading(true);
+    setError("");
     try {
       const generated = await fetchApi<FlashcardDeckResponse>("/api/flashcards/generate", {
         method: "POST",
@@ -49,23 +64,36 @@ export default function FlashcardsPage() {
       if (generated.cards.length === 0) {
         throw new Error("The AI returned no flashcards. Please try generating the deck again.");
       }
+      setSavedDecks((prev) => [generated, ...prev]);
       setDeck(generated);
       setStudying(true);
       setCurrentIndex(0);
       setShowAnswer(false);
     } catch (err) {
       console.error(err);
-      alert("Failed to generate flashcards.");
+      setError(err instanceof Error ? err.message : "Failed to generate flashcards.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDeleteDeck = async (deckId: string) => {
+    if (!confirm("Delete this flashcard deck?")) return;
+    setError("");
+    try {
+      await fetchApi(`/api/flashcards/${deckId}`, { method: "DELETE" });
+      setSavedDecks((prev) => prev.filter((d) => d.id !== deckId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete flashcard deck.");
     }
   };
 
   const handleReview = async (quality: number) => {
     if (!deck) return;
     const card = deck.cards[currentIndex];
+    setError("");
     try {
-      // In background, notify server of review quality for spaced repetition
+      // Notify server of review quality for spaced repetition
       await fetchApi(`/api/flashcards/${card.id}/review`, {
         method: "POST",
         body: JSON.stringify({ quality }),
@@ -76,56 +104,107 @@ export default function FlashcardsPage() {
         setCurrentIndex(prev => prev + 1);
         setShowAnswer(false);
       } else {
-        alert("Deck complete!");
         setStudying(false);
       }
     } catch (err) {
       console.error(err);
+      setError(err instanceof Error ? err.message : "Failed to save card review.");
     }
   };
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
       <h1 className="text-3xl font-bold">Flashcards</h1>
-      
+
+      {error && (
+        <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
       {!studying || !deck ? (
-        <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 max-w-xl mx-auto mt-12">
-          <div className="text-center mb-6">
-            <BrainCircuit className="w-12 h-12 text-blue-600 mx-auto mb-2" />
-            <h2 className="text-2xl font-bold">AI Flashcard Generator</h2>
-            <p className="text-gray-500 text-sm">Automatically extract key concepts into a study deck.</p>
-          </div>
-          
-          <form onSubmit={handleGenerate} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Subject to extract from</label>
-              <select
-                className="w-full px-3 py-2 border rounded-md"
-                value={formData.subject_id}
-                onChange={(e) => setFormData({...formData, subject_id: e.target.value})}
-                required
-              >
-                {subjects.map(s => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Number of Cards</label>
-              <input
-                type="number"
-                min="5"
-                max="30"
-                className="w-full px-3 py-2 border rounded-md"
-                value={formData.num_cards}
-                onChange={(e) => setFormData({...formData, num_cards: parseInt(e.target.value)})}
-              />
+        <div className="space-y-8 mt-8">
+          <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 max-w-xl mx-auto">
+            <div className="text-center mb-6">
+              <BrainCircuit className="w-12 h-12 text-blue-600 mx-auto mb-2" />
+              <h2 className="text-2xl font-bold">AI Flashcard Generator</h2>
+              <p className="text-gray-500 text-sm">Automatically extract key concepts into a study deck.</p>
             </div>
             
-            <Button type="submit" disabled={loading || subjects.length === 0} className="w-full h-12 text-lg mt-4">
-              {loading ? "Reading documents & generating..." : "Generate & Study Now"}
-            </Button>
-          </form>
+            <form onSubmit={handleGenerate} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Subject to extract from</label>
+                <select
+                  className="w-full px-3 py-2 border rounded-md"
+                  value={formData.subject_id}
+                  onChange={(e) => setFormData({...formData, subject_id: e.target.value})}
+                  required
+                >
+                  {subjects.map(s => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Number of Cards</label>
+                <input
+                  type="number"
+                  min="5"
+                  max="30"
+                  className="w-full px-3 py-2 border rounded-md"
+                  value={formData.num_cards}
+                  onChange={(e) => {
+                    const parsed = parseInt(e.target.value, 10);
+                    setFormData({ ...formData, num_cards: Number.isNaN(parsed) ? 5 : parsed });
+                  }}
+                />
+              </div>
+              
+              <Button type="submit" disabled={loading || subjects.length === 0} className="w-full h-12 text-lg mt-4">
+                {loading ? "Reading documents & generating..." : "Generate & Study Now"}
+              </Button>
+            </form>
+          </div>
+
+          {savedDecks.length > 0 && (
+            <div className="space-y-3">
+              <h2 className="text-lg font-bold text-gray-900">Saved Decks</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {savedDecks.map((saved) => (
+                  <div key={saved.id} className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm flex items-center justify-between gap-3">
+                    <div>
+                      <div className="font-semibold text-gray-900">{saved.title}</div>
+                      <div className="text-xs text-gray-500">{saved.cards.length} cards</div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={saved.cards.length === 0}
+                        onClick={() => {
+                          setDeck(saved);
+                          setStudying(true);
+                          setCurrentIndex(0);
+                          setShowAnswer(false);
+                        }}
+                      >
+                        Study
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleDeleteDeck(saved.id)}
+                        className="text-gray-400 hover:text-red-500"
+                        aria-label={`Delete ${saved.title}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <div className="flex flex-col items-center mt-8">

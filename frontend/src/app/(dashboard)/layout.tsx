@@ -4,25 +4,44 @@ import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { Book, FileText, LayoutDashboard, BrainCircuit, BarChart, LogOut, CheckSquare, MessageSquare, Target } from "lucide-react";
-import { fetchApi } from "@/lib/api";
+import { ApiError, fetchApi } from "@/lib/api";
 import type { UserResponse } from "@/lib/types";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [user, setUser] = useState<UserResponse | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
+    let active = true;
+    const token = typeof window !== "undefined" ? window.localStorage.getItem("token") : null;
+    if (!token) {
+      router.replace("/login");
+      return;
+    }
+
     const loadUser = async () => {
       try {
         const userData = await fetchApi<UserResponse>("/api/auth/me");
-        setUser(userData);
-      } catch {
-        router.push("/login");
+        if (active) setUser(userData);
+      } catch (err) {
+        if (!active) return;
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403 || err.status === 404)) {
+          window.localStorage.removeItem("token");
+          router.replace("/login");
+          return;
+        }
+        setAuthError(err instanceof Error ? err.message : "Could not load your session.");
       }
     };
-    loadUser();
-  }, [router]);
+
+    void loadUser();
+    return () => {
+      active = false;
+    };
+  }, [router, retryCount]);
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -39,6 +58,31 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { name: "Study Planner", href: "/planner", icon: Target },
     { name: "Analytics", href: "/analytics", icon: BarChart },
   ];
+
+  if (authError) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen gap-4 px-4 text-center bg-gray-50">
+        <p className="max-w-md text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-4">{authError}</p>
+        <div className="flex gap-3">
+          <button
+            onClick={() => {
+              setAuthError(null);
+              setRetryCount((c) => c + 1);
+            }}
+            className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700"
+          >
+            Retry
+          </button>
+          <button
+            onClick={handleLogout}
+            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border rounded-md hover:bg-gray-50"
+          >
+            Back to Login
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (!user) return <div className="flex items-center justify-center h-screen">Loading...</div>;
 

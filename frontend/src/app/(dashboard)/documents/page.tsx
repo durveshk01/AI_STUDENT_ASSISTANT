@@ -11,13 +11,16 @@ export default function DocumentsPage() {
   const [documents, setDocuments] = useState<DocumentResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [error, setError] = useState("");
 
   const loadDocuments = async () => {
     try {
+      setError("");
       const data = await fetchApi<DocumentResponse[]>("/api/documents");
       setDocuments(data);
     } catch (err) {
       console.error(err);
+      setError(err instanceof Error ? err.message : "Failed to load documents.");
     } finally {
       setLoading(false);
     }
@@ -31,7 +34,10 @@ export default function DocumentsPage() {
         const data = await fetchApi<DocumentResponse[]>("/api/documents");
         if (active) setDocuments(data);
       } catch (err) {
-        if (active) console.error(err);
+        if (active) {
+          console.error(err);
+          setError(err instanceof Error ? err.message : "Failed to load documents.");
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -57,21 +63,24 @@ export default function DocumentsPage() {
 
   const handleDelete = async (docId: string) => {
     if (!confirm("Delete this document?")) return;
+    setError("");
     try {
       await fetchApi(`/api/documents/${docId}`, { method: "DELETE" });
-      loadDocuments();
+      await loadDocuments();
     } catch (err) {
       console.error(err);
+      setError(err instanceof Error ? err.message : "Failed to delete document.");
     }
   };
 
   const handleRetry = async (docId: string) => {
     setRetryingId(docId);
+    setError("");
     try {
       await fetchApi(`/api/documents/${docId}/retry`, { method: "POST" });
       await loadDocuments();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Could not retry document processing.");
+      setError(err instanceof Error ? err.message : "Could not retry document processing.");
     } finally {
       setRetryingId(null);
     }
@@ -85,6 +94,12 @@ export default function DocumentsPage() {
         <h1 className="text-3xl font-bold">All Documents</h1>
         <Link href="/subjects" className={buttonVariants({ variant: "outline" })}>Upload via Subjects</Link>
       </div>
+
+      {error && (
+        <div role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
 
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-x-auto">
         {documents.length === 0 ? (
@@ -118,7 +133,11 @@ export default function DocumentsPage() {
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                      doc.status === 'completed' ? 'bg-green-100 text-green-800' : 'bg-orange-100 text-orange-800'
+                      doc.status === 'completed'
+                        ? 'bg-green-100 text-green-800'
+                        : doc.status === 'failed'
+                          ? 'bg-red-100 text-red-800'
+                          : 'bg-orange-100 text-orange-800'
                     }`}>
                       {doc.status}
                     </span>

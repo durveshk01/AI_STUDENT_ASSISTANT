@@ -1,11 +1,17 @@
 import os
+from pathlib import Path
 import secrets
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+ROOT_DIR = Path(__file__).resolve().parents[3] if len(Path(__file__).resolve().parents) > 3 else BACKEND_DIR
+ENV_FILES = (str(ROOT_DIR / ".env"), str(BACKEND_DIR / ".env"), ".env")
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=ENV_FILES,
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -14,6 +20,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql://study_user:study_password@localhost:5432/study_assistant"
     OPENAI_API_KEY: str | None = None
     GEMINI_API_KEY: str | None = None
+    GEMINI_GENERATION_MODEL: str = "gemini-3.8-flash"
     ANTHROPIC_API_KEY: str | None = None
     # Generate a private per-process development key instead of using a known default.
     # Render supplies a stable generated JWT_SECRET through render.yaml.

@@ -65,6 +65,7 @@ export default function QuizPage() {
     }
 
     setLoading(true);
+    setGenerationError("");
     const submission = {
       answers: Object.entries(answers).map(([qId, optIdx]) => ({
         question_id: qId,
@@ -80,7 +81,7 @@ export default function QuizPage() {
       setResult(res);
     } catch (err) {
       console.error(err);
-      alert("Failed to submit quiz.");
+      setGenerationError(err instanceof Error ? err.message : "Failed to submit quiz.");
     } finally {
       setLoading(false);
     }
@@ -120,7 +121,10 @@ export default function QuizPage() {
                 max="20"
                 className="w-full px-3 py-2 border rounded-md"
                 value={formData.num_questions}
-                onChange={(e) => setFormData({...formData, num_questions: parseInt(e.target.value)})}
+                onChange={(e) => {
+                  const parsed = parseInt(e.target.value, 10);
+                  setFormData({ ...formData, num_questions: Number.isNaN(parsed) ? 1 : parsed });
+                }}
               />
             </div>
             <div>
@@ -142,6 +146,11 @@ export default function QuizPage() {
         </div>
       ) : (
         <div className="bg-white p-8 rounded-xl shadow-sm border border-gray-100">
+          {generationError && (
+            <div role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              {generationError}
+            </div>
+          )}
           <div className="flex justify-between items-center mb-6 border-b pb-4">
             <div>
               <h2 className="text-2xl font-bold">{quiz.title}</h2>

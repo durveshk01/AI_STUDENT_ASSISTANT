@@ -8,23 +8,48 @@ import { BarChart, Book, FileText, CheckSquare, Target } from "lucide-react";
 export default function AnalyticsPage() {
   const [data, setData] = useState<AnalyticsResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [reloadCount, setReloadCount] = useState(0);
 
   useEffect(() => {
+    let active = true;
     const loadAnalytics = async () => {
       try {
         const result = await fetchApi<AnalyticsResponse>("/api/analytics");
-        setData(result);
+        if (active) setData(result);
       } catch (err) {
         console.error(err);
+        if (active) setError(err instanceof Error ? err.message : "Failed to load analytics.");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
-    loadAnalytics();
-  }, []);
+    void loadAnalytics();
+    return () => {
+      active = false;
+    };
+  }, [reloadCount]);
 
   if (loading) return <div>Loading analytics...</div>;
-  if (!data) return <div>Failed to load analytics</div>;
+  if (!data) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-center">
+        <h2 className="text-xl font-bold text-red-600 mb-2">Error loading analytics</h2>
+        <p className="text-gray-600 mb-4">{error || "Please check your connection and try again."}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setError("");
+            setLoading(true);
+            setReloadCount((c) => c + 1);
+          }}
+          className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
