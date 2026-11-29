@@ -223,6 +223,7 @@ export default function AnalyticsPage() {
                     stroke="#2563eb"
                     fill="#93c5fd"
                     fillOpacity={0.35}
+                    isAnimationActive={false}
                   />
                 </AreaChart>
               </ResponsiveContainer>
@@ -254,7 +255,7 @@ export default function AnalyticsPage() {
                   <XAxis dataKey="label" tick={{ fontSize: 12 }} />
                   <YAxis tick={{ fontSize: 12 }} unit="m" />
                   <Tooltip />
-                  <Bar dataKey="minutes" name="Minutes" fill="#f97316" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="minutes" name="Minutes" fill="#f97316" radius={[6, 6, 0, 0]} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -285,9 +286,9 @@ export default function AnalyticsPage() {
                 <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="Documents" fill="#4f46e5" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Quizzes" fill="#16a34a" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Flashcards" fill="#9333ea" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Documents" fill="#4f46e5" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="Quizzes" fill="#16a34a" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="Flashcards" fill="#9333ea" radius={[4, 4, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>

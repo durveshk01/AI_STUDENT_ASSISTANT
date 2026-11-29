@@ -75,7 +75,7 @@ export default function Home() {
               size="lg"
               className="text-base px-8 py-6 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-lg shadow-blue-500/25"
             />
-            <Link href="/register" className={buttonVariants({ variant: "outline", size: "lg", className: "text-base px-8 py-6 bg-white" })}>
+            <Link href="/register" className={buttonVariants({ variant: "outline", size: "lg", className: "text-base px-8 py-6 bg-white border-gray-300 shadow-sm hover:border-gray-400" })}>
               Create Free Account
             </Link>
             <a href="#demo" className="text-sm font-semibold text-gray-600 hover:text-blue-600 px-3 py-2 transition-colors">
