@@ -8,3 +8,4 @@ from app.models.document_chunk import DocumentChunk
 from app.models.chat import Conversation, Message
 from app.models.quiz import Quiz, QuizQuestion, QuizAttempt
 from app.models.flashcard import FlashcardDeck, Flashcard
+from app.models.study_session import StudySession

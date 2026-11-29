@@ -5,13 +5,15 @@ import { fetchApi } from "@/lib/api";
 import type { AnalyticsResponse, DocumentResponse, SubjectResponse, UserResponse } from "@/lib/types";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
-import { Book, FileText, CheckSquare, Clock, MessageSquare, BrainCircuit, Target, Upload, ArrowRight, Sparkles } from "lucide-react";
+import { formatStudyTime } from "@/lib/utils";
+import { Book, FileText, CheckSquare, Clock, MessageSquare, BrainCircuit, Target, Upload, ArrowRight, Sparkles, Mic } from "lucide-react";
 
 export default function DashboardPage() {
   const [stats, setStats] = useState({
     subjectsCount: 0,
     documentsCount: 0,
     quizzesCompleted: 0,
+    studyTimeMinutes: 0,
   });
   const [userName, setUserName] = useState("");
   const [hasError, setHasError] = useState(false);
@@ -33,6 +35,7 @@ export default function DashboardPage() {
           subjectsCount: subjects.length,
           documentsCount: documents.length,
           quizzesCompleted: analytics.quizzes_completed,
+          studyTimeMinutes: analytics.study_time_minutes,
         });
       } catch (err) {
         if (active) {
@@ -112,7 +115,7 @@ export default function DashboardPage() {
           </div>
           <div>
             <div className="text-sm text-gray-500">Study Time</div>
-            <div className="text-2xl font-bold">0h</div>
+            <div className="text-2xl font-bold">{formatStudyTime(stats.studyTimeMinutes)}</div>
           </div>
         </div>
       </div>
@@ -139,9 +142,9 @@ export default function DashboardPage() {
               <div className="w-10 h-10 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold mb-4">2</div>
               <h3 className="font-bold text-lg mb-2">Upload a PDF</h3>
               <p className="text-gray-600 text-sm mb-4">Upload your lecture slides, textbook chapters, or notes. The AI will read and index every page.</p>
-              <div className={`${buttonVariants({ size: "sm", variant: "outline" })} w-full opacity-60`}>
+              <Link href="/subjects" className={buttonVariants({ size: "sm", variant: "outline", className: "w-full" })}>
                 <Upload className="w-4 h-4 mr-2" /> Upload in Subject
-              </div>
+              </Link>
             </div>
 
             <div className="bg-white p-6 rounded-xl border shadow-sm">
@@ -159,7 +162,7 @@ export default function DashboardPage() {
       {/* Quick Actions */}
       <div>
         <h2 className="text-xl font-bold mb-4">Quick Actions</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <Link href="/chat/new" className="group bg-white p-5 rounded-xl border-2 border-gray-100 hover:border-blue-200 hover:shadow-md transition-all flex items-center gap-4">
             <div className="p-3 bg-blue-100 text-blue-600 rounded-lg group-hover:scale-110 transition-transform">
               <MessageSquare className="w-5 h-5" />
@@ -193,6 +196,17 @@ export default function DashboardPage() {
             <ArrowRight className="w-4 h-4 text-gray-300 ml-auto group-hover:text-purple-500 transition-colors" />
           </Link>
 
+          <Link href="/viva" className="group bg-white p-5 rounded-xl border-2 border-gray-100 hover:border-red-200 hover:shadow-md transition-all flex items-center gap-4">
+            <div className="p-3 bg-red-100 text-red-600 rounded-lg group-hover:scale-110 transition-transform">
+              <Mic className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="font-bold text-gray-900">Viva Mode</div>
+              <div className="text-xs text-gray-500">Practice oral exams</div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-gray-300 ml-auto group-hover:text-red-500 transition-colors" />
+          </Link>
+
           <Link href="/planner" className="group bg-white p-5 rounded-xl border-2 border-gray-100 hover:border-orange-200 hover:shadow-md transition-all flex items-center gap-4">
             <div className="p-3 bg-orange-100 text-orange-600 rounded-lg group-hover:scale-110 transition-transform">
               <Target className="w-5 h-5" />
@@ -202,6 +216,17 @@ export default function DashboardPage() {
               <div className="text-xs text-gray-500">Plan your schedule</div>
             </div>
             <ArrowRight className="w-4 h-4 text-gray-300 ml-auto group-hover:text-orange-500 transition-colors" />
+          </Link>
+
+          <Link href="/subjects" className="group bg-white p-5 rounded-xl border-2 border-gray-100 hover:border-indigo-200 hover:shadow-md transition-all flex items-center gap-4">
+            <div className="p-3 bg-indigo-100 text-indigo-600 rounded-lg group-hover:scale-110 transition-transform">
+              <Book className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="font-bold text-gray-900">Subjects & Notes</div>
+              <div className="text-xs text-gray-500">Manage materials</div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-gray-300 ml-auto group-hover:text-indigo-500 transition-colors" />
           </Link>
         </div>
       </div>

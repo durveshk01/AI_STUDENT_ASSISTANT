@@ -16,13 +16,13 @@ router = APIRouter()
 class VivaStartRequest(BaseModel):
     subject_id: str
     document_id: Optional[str] = None
-    topic: str
+    topic: str = Field(min_length=1, max_length=200)
 
 class VivaAnswerRequest(BaseModel):
     subject_id: str
     document_id: Optional[str] = None
-    question: str
-    user_answer: str
+    question: str = Field(min_length=1)
+    user_answer: str = Field(min_length=1)
 
 class VivaAnswerResponse(BaseModel):
     evaluation: str
@@ -64,6 +64,8 @@ def start_viva(request: VivaStartRequest, db: Session = Depends(get_db), current
     try:
         question = ai_provider.generate_answer(prompt, context_str if context_str else f"General knowledge about {request.topic}")
         return {"question": question}
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to start viva: {e}")
 
@@ -90,5 +92,7 @@ def evaluate_viva_answer(request: VivaAnswerRequest, db: Session = Depends(get_d
     try:
         result = ai_provider.generate_structured(prompt, context, VivaAnswerResponse)
         return result
+    except RuntimeError as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to evaluate answer: {e}")

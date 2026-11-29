@@ -28,12 +28,55 @@ export interface DocumentResponse {
   updated_at: string | null;
 }
 
+export interface QuizHistoryPoint {
+  title: string;
+  score: number;
+  total_questions: number;
+  percentage: number;
+  date: string;
+}
+
+export interface SubjectBreakdownItem {
+  subject_id: string;
+  subject_name: string;
+  documents_count: number;
+  quizzes_count: number;
+  flashcards_count: number;
+  avg_quiz_score: number;
+  study_minutes: number;
+}
+
+export interface ActivityBreakdownItem {
+  activity: string;
+  label: string;
+  minutes: number;
+  sessions: number;
+}
+
 export interface AnalyticsResponse {
   total_subjects: number;
   total_documents: number;
   quizzes_completed: number;
   average_quiz_score: number;
   study_time_minutes: number;
+  total_flashcards: number;
+  total_conversations: number;
+  viva_sessions_completed: number;
+  average_viva_score: number;
+  quiz_history: QuizHistoryPoint[];
+  subject_breakdown: SubjectBreakdownItem[];
+  activity_breakdown: ActivityBreakdownItem[];
+}
+
+export interface VivaStartResponse {
+  question: string;
+}
+
+export interface VivaAnswerResponse {
+  evaluation: string;
+  correctness_score: number;
+  missing_concepts: string[];
+  next_question: string | null;
 }
 
 export interface ChatSource {

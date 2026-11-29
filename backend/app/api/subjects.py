@@ -10,6 +10,7 @@ from app.models.user import User
 from app.models.quiz import Quiz
 from app.models.flashcard import FlashcardDeck
 from app.models.chat import Conversation
+from app.models.study_session import StudySession
 from app.schemas.subject import SubjectCreate, SubjectResponse, SubjectUpdate
 from app.api.deps import get_current_user
 from app.services.file_storage import delete_file
@@ -70,6 +71,10 @@ def delete_subject(subject_id: str, db: Session = Depends(get_db), current_user:
     )
     db.query(Conversation).filter(Conversation.subject_id == subject_id).update(
         {Conversation.subject_id: None},
+        synchronize_session=False,
+    )
+    db.query(StudySession).filter(StudySession.subject_id == subject_id).update(
+        {StudySession.subject_id: None},
         synchronize_session=False,
     )
 

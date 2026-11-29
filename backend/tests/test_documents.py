@@ -5,6 +5,7 @@ from app.api import documents
 from app.api import subjects
 from app.models.chat import Conversation
 from app.models.quiz import Quiz
+from app.models.study_session import StudySession
 
 
 def test_delete_document_detaches_quizzes_before_deleting_document(monkeypatch):
@@ -60,6 +61,7 @@ def test_delete_subject_cleans_dependent_rows_and_cloud_files(monkeypatch):
     subject_quiz_query = MagicMock()
     flashcard_query = MagicMock()
     conversation_query = MagicMock()
+    study_session_query = MagicMock()
     events = []
 
     db = MagicMock()
@@ -70,6 +72,7 @@ def test_delete_subject_cleans_dependent_rows_and_cloud_files(monkeypatch):
         subject_quiz_query,
         flashcard_query,
         conversation_query,
+        study_session_query,
     ]
     db.delete.side_effect = lambda row: events.append(f"delete:{row.id}")
     db.commit.side_effect = lambda: events.append("commit")
@@ -84,6 +87,9 @@ def test_delete_subject_cleans_dependent_rows_and_cloud_files(monkeypatch):
     )
     conversation_query.filter.return_value.update.side_effect = (
         lambda *_args, **_kwargs: events.append("detach_conversations")
+    )
+    study_session_query.filter.return_value.update.side_effect = (
+        lambda *_args, **_kwargs: events.append("detach_study_sessions")
     )
     monkeypatch.setattr(
         subjects,
@@ -112,6 +118,10 @@ def test_delete_subject_cleans_dependent_rows_and_cloud_files(monkeypatch):
         {Conversation.subject_id: None},
         synchronize_session=False,
     )
+    study_session_query.filter.return_value.update.assert_called_once_with(
+        {StudySession.subject_id: None},
+        synchronize_session=False,
+    )
     assert events == [
         "delete_file:user/document.txt",
         "detach_document_quizzes",
@@ -119,6 +129,7 @@ def test_delete_subject_cleans_dependent_rows_and_cloud_files(monkeypatch):
         "delete_subject_quizzes",
         "delete_flashcard_decks",
         "detach_conversations",
+        "detach_study_sessions",
         "delete:subject-1",
         "commit",
     ]

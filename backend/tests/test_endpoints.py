@@ -333,9 +333,44 @@ def test_full_user_workflow_and_no_trailing_slash_redirects(api_client):
     assert viva_eval.status_code == 200
     assert viva_eval.json()["correctness_score"] == 88
 
-    # Delete custom subject cleans up cleanly
+    # Record study time & Viva score, then inspect rich analytics payload
+    session_chat = client.post(
+        "/api/analytics/sessions",
+        headers=headers,
+        json={"activity_type": "chat", "duration_seconds": 180, "subject_id": custom_subject_id},
+        follow_redirects=False,
+    )
+    assert session_chat.status_code == 200
+
+    session_viva = client.post(
+        "/api/analytics/sessions",
+        headers=headers,
+        json={
+            "activity_type": "viva",
+            "duration_seconds": 120,
+            "subject_id": custom_subject_id,
+            "score": 88,
+            "topic": "Newton's Laws",
+        },
+    )
+    assert session_viva.status_code == 200
+
+    rich_analytics = client.get("/api/analytics", headers=headers).json()
+    assert rich_analytics["study_time_minutes"] == 5.0
+    assert rich_analytics["quizzes_completed"] == 1
+    assert rich_analytics["average_quiz_score"] == 50.0
+    assert rich_analytics["total_conversations"] == 1
+    assert rich_analytics["viva_sessions_completed"] == 1
+    assert rich_analytics["average_viva_score"] == 88.0
+    assert len(rich_analytics["quiz_history"]) == 1
+    assert any(a["activity"] == "chat" and a["minutes"] == 3.0 for a in rich_analytics["activity_breakdown"])
+    assert any(s["subject_name"] == "Physics" and s["study_minutes"] == 5.0 for s in rich_analytics["subject_breakdown"])
+
+    # Delete custom subject cleans up dependent materials while preserving study time
     del_subj = client.delete(f"/api/subjects/{custom_subject_id}", headers=headers)
     assert del_subj.status_code == 200
+    post_delete_analytics = client.get("/api/analytics", headers=headers).json()
+    assert post_delete_analytics["study_time_minutes"] == 5.0
 
     # Demo login endpoint
     demo_res = client.post("/api/auth/demo-login")
@@ -463,3 +498,23 @@ def test_gemini_provider_raises_friendly_message_when_all_models_503(monkeypatch
     with pytest.raises(RuntimeError) as exc:
         list(provider.generate_answer_stream_sync("hi", "ctx"))
     assert "temporarily busy" in str(exc.value)
+
+
+def test_study_session_rejects_foreign_subject_and_invalid_duration(api_client):
+    client, _ = api_client
+    demo_res = client.post("/api/auth/demo-login")
+    headers = {"Authorization": f"Bearer {demo_res.json()['access_token']}"}
+
+    foreign = client.post(
+        "/api/analytics/sessions",
+        headers=headers,
+        json={"activity_type": "viva", "duration_seconds": 60, "subject_id": "missing-id"},
+    )
+    assert foreign.status_code == 404
+
+    invalid = client.post(
+        "/api/analytics/sessions",
+        headers=headers,
+        json={"activity_type": "chat", "duration_seconds": -5},
+    )
+    assert invalid.status_code == 422

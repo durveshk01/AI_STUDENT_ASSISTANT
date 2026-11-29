@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import { fetchApi } from "@/lib/api";
 import type { DocumentResponse, SubjectResponse } from "@/lib/types";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { MarkdownContent } from "@/components/ui/MarkdownContent";
 import { FileText, ArrowLeft, Upload, Trash2, Sparkles, X } from "lucide-react";
 import Link from "next/link";
-import ReactMarkdown from "react-markdown";
 
 export default function SubjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
@@ -173,9 +173,7 @@ export default function SubjectDetailPage({ params }: { params: Promise<{ id: st
               <X className="w-4 h-4" />
             </button>
           </div>
-          <div className="text-sm text-gray-800 leading-relaxed space-y-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_h1]:font-bold [&_h1]:text-base [&_h2]:font-bold [&_h2]:text-sm [&_h3]:font-semibold">
-            <ReactMarkdown>{summaryData.content}</ReactMarkdown>
-          </div>
+          <MarkdownContent content={summaryData.content} className="text-gray-800" />
         </div>
       )}
 
@@ -231,9 +229,14 @@ export default function SubjectDetailPage({ params }: { params: Promise<{ id: st
                 
                 <div className="flex gap-2">
                   {doc.status === "completed" && (
-                    <Button variant="outline" size="sm" onClick={() => handleSummarize(doc)} disabled={summarizingId === doc.id}>
-                      {summarizingId === doc.id ? "Summarizing..." : "Summarize"}
-                    </Button>
+                    <>
+                      <Button variant="outline" size="sm" onClick={() => handleSummarize(doc)} disabled={summarizingId === doc.id}>
+                        {summarizingId === doc.id ? "Summarizing..." : "Summarize"}
+                      </Button>
+                      <Link href={`/viva?subject=${subjectId}&doc=${doc.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                        Start Viva
+                      </Link>
+                    </>
                   )}
                   {(doc.status === "failed" || doc.status === "completed") && (
                     <Button variant="outline" size="sm" onClick={() => handleRetry(doc.id)} disabled={retryingId === doc.id}>

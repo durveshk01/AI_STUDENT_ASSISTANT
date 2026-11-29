@@ -1,70 +1,60 @@
 # AI-Powered Study Assistant
 
-A production-quality full-stack web application designed to help students upload study materials, ask questions, generate quizzes, and plan their study schedules using AI and RAG (Retrieval-Augmented Generation).
+A full-stack AI study platform enabling students to upload course notes (`PDF`, `DOCX`, `TXT`), chat with an AI tutor via Retrieval-Augmented Generation (RAG) with page-level citations, generate adaptive quizzes and spaced-repetition flashcards, simulate oral Viva exams, build exam study plans, and track study analytics.
 
-## 🚀 Features
+## Features
 
-- **Auth & User Management:** Secure JWT-based authentication.
-- **Document Management:** Upload PDFs and text files, organized by Subjects.
-- **AI Chat (RAG):** Ask questions about your notes, with citations directly linking to the source material.
-- **Auto Quiz Generation:** AI generates MCQs based on your uploaded notes to test your knowledge.
-- **Flashcard Generation:** Automatically extract key definitions and concepts into study flashcards (spaced repetition ready).
-- **Study Planner:** Generate a personalized daily study schedule based on your available time and confidence levels.
-- **Viva/Interview Mode:** A specialized AI examiner that evaluates your answers to conceptual questions.
-- **Analytics:** Track study time, quiz scores, and overall progress.
+- **Authentication & Demo Workspace:** JWT authentication with isolated user workspaces plus one-click shared demo access.
+- **Subject & Document Ingestion:** Upload PDF (with `pdfplumber` + Tesseract OCR fallback for scans), DOCX, and plain-text notes; background chunking, 3072-d Gemini vector indexing, one-click AI summarization, and cloud storage via Supabase Storage.
+- **RAG AI Tutor (Streaming SSE + KaTeX):** Real-time Server-Sent Events chat grounded in subject/document context with source page citations and LaTeX mathematical formula rendering (`remark-math` + `rehype-katex`).
+- **Auto Quiz Generator:** Generate Easy/Medium/Hard MCQ quizzes from uploaded materials with instant grading and per-question explanations.
+- **Smart Flashcards:** Generate, browse, delete, and review AI-extracted flashcards with SM-2-style box intervals.
+- **Viva / Oral Exam Mode (`/viva`):** Interactive conceptual viva examiner backed by RAG context with 0–100 scoring, missing-concept identification, follow-up questions, optional browser Text-to-Speech read-aloud, and optional Speech-to-Text dictation.
+- **Personalized Study Planner (`/planner`):** Builds day-by-day preparation schedules from target exam dates, daily study capacity, and confidence levels.
+- **Analytics & Study Time Tracking (`/analytics`):** Automatic active-tab study session tracking paired with interactive Recharts visualizations (quiz score trends, activity time breakdown, and per-subject course coverage).
+- **Resilient AI Pipeline:** Multi-model Gemini Flash failover (`GEMINI_GENERATION_MODEL` -> backup Flash models) across capacity/timeout transients (`503`/`504`/`429`).
 
-## 🏗️ Architecture
+## Architecture
 
 ```mermaid
 graph TD
-    User -->|React/Tailwind| Frontend(Next.js App Router)
-    Frontend -->|REST APIs| Backend(FastAPI)
-    Backend -->|JWT| Auth
-    Backend <-->|SQLAlchemy/pgvector| DB[(PostgreSQL)]
-    Backend --> RAG[RAG Pipeline]
-    
-    RAG --> DocProcessor[PDF Parser & Chunker]
-    RAG --> AIProvider[AI Abstraction]
-    AIProvider --> Gemini/OpenAI
-    
-    DocProcessor -->|Chunks & Embeddings| DB
+    User -->|React / Next.js / Tailwind| Frontend(Next.js App Router on Vercel)
+    Frontend -->|REST + SSE Streaming| Backend(FastAPI on Render)
+    Backend -->|JWT + Bcrypt| Auth
+    Backend <-->|SQLAlchemy + pgvector| DB[(Supabase PostgreSQL)]
+    Backend <-->|Signed Uploads / Deletes| Storage[(Supabase Storage)]
+    Backend --> RAG[RAG & Ingestion Pipeline]
+    RAG --> DocProcessor[PDF/OCR/DOCX Parser & Chunker]
+    RAG --> AIProvider[AIProvider Abstraction]
+    AIProvider --> Gemini[GeminiProvider + Flash Failover]
+    DocProcessor -->|Chunks & 3072-d Embeddings| DB
 ```
 
-## 🛠️ Technology Stack
+## Technology Stack
 
-- **Frontend:** Next.js (App Router), React, TypeScript, Tailwind CSS, shadcn/ui.
-- **Backend:** FastAPI, Python, Pydantic, SQLAlchemy, PyPDF2/pdfplumber.
-- **Database:** PostgreSQL with `pgvector` for semantic search/embeddings.
-- **AI Integration:** Abstracted AI provider (Defaulting to Gemini, using `google-genai`).
-- **Containerization:** Docker & Docker Compose.
+- **Frontend:** Next.js 16 (App Router, TypeScript), React 19, Tailwind CSS v4, Recharts, `react-markdown`, `remark-math`, `rehype-katex`, `lucide-react`.
+- **Backend:** FastAPI, Python 3.12, Pydantic v2, SQLAlchemy, PostgreSQL + `pgvector`, Alembic, `pdfplumber`, `pytesseract`, `google-genai`.
+- **Infrastructure & Storage:** Supabase (PostgreSQL + Storage), Docker & Docker Compose, Render (API), Vercel (Frontend).
 
-## ⚙️ Local Setup
+## Local Setup
 
-1. **Clone the repository.**
-2. **Environment Variables:**
-   Copy `.env.example` to `.env` and fill in your `GEMINI_API_KEY` (or `OPENAI_API_KEY`).
-3. **Run with Docker:**
+1. **Clone the repository and copy environment config:**
+   ```bash
+   cp .env.example .env
+   ```
+   Fill in `GEMINI_API_KEY`, `JWT_SECRET` (at least 32 random bytes), and Supabase credentials if using cloud storage.
+2. **Run with Docker Compose:**
    ```bash
    docker-compose up -d --build
    ```
+3. **Or run backend & frontend locally:**
+   - Backend: `cd backend && uvicorn app.main:app --reload`
+   - Frontend: `cd frontend && npm install && npm run dev`
 4. **Access the App:**
    - Frontend: `http://localhost:3000`
    - Backend API Docs: `http://localhost:8000/docs`
 
-## 📁 Repository Structure
+## Repository Structure
 
-- `/frontend`: Next.js web application.
-- `/backend`: FastAPI server.
-  - `/app/api`: REST endpoints.
-  - `/app/models`: SQLAlchemy ORM models.
-  - `/app/schemas`: Pydantic schemas.
-  - `/app/ai`: AI Provider abstraction.
-  - `/app/rag`: Semantic search logic.
-  - `/app/document_processing`: PDF parsing and text chunking.
-
-## 🚀 Future Improvements
-
-- Add support for DOCX and PPTX files.
-- Implement more advanced spaced repetition algorithms.
-- Add advanced graph-based RAG.
-- Implement collaborative study sessions.
+- `/frontend`: Next.js web application (`/dashboard`, `/subjects`, `/documents`, `/chat`, `/quiz`, `/flashcards`, `/viva`, `/planner`, `/analytics`).
+- `/backend`: FastAPI server (`app/api`, `app/models`, `app/schemas`, `app/ai`, `app/rag`, `app/document_processing`, `app/services`, `tests/`).

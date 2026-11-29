@@ -3,9 +3,20 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { Book, FileText, LayoutDashboard, BrainCircuit, BarChart, LogOut, CheckSquare, MessageSquare, Target } from "lucide-react";
-import { ApiError, fetchApi } from "@/lib/api";
+import { Book, FileText, LayoutDashboard, BrainCircuit, BarChart, LogOut, CheckSquare, MessageSquare, Target, Mic } from "lucide-react";
+import { ApiError, fetchApi, getApiHeaders, getApiUrl } from "@/lib/api";
 import type { UserResponse } from "@/lib/types";
+
+function getActivityType(pathname: string): string | null {
+  if (pathname.startsWith("/chat")) return "chat";
+  if (pathname.startsWith("/quiz")) return "quiz";
+  if (pathname.startsWith("/flashcards")) return "flashcards";
+  if (pathname.startsWith("/viva")) return "viva";
+  if (pathname.startsWith("/planner")) return "planner";
+  if (pathname.startsWith("/subjects")) return "subjects";
+  if (pathname.startsWith("/documents")) return "documents";
+  return null;
+}
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -43,6 +54,54 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     };
   }, [router, retryCount]);
 
+  useEffect(() => {
+    if (!user) return;
+    const activityType = getActivityType(pathname);
+    if (!activityType) return;
+
+    let activeSince = document.visibilityState === "visible" ? Date.now() : null;
+
+    const flushStudyTime = () => {
+      if (activeSince === null) return;
+      const elapsedSeconds = Math.floor((Date.now() - activeSince) / 1000);
+      activeSince = document.visibilityState === "visible" ? Date.now() : null;
+      if (elapsedSeconds < 5) return;
+
+      const token = window.localStorage.getItem("token");
+      if (!token) return;
+
+      void fetch(getApiUrl("/api/analytics/sessions"), {
+        method: "POST",
+        headers: getApiHeaders({ "Content-Type": "application/json" }),
+        keepalive: true,
+        body: JSON.stringify({
+          activity_type: activityType,
+          duration_seconds: Math.min(elapsedSeconds, 3600),
+        }),
+      }).catch(() => {});
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        flushStudyTime();
+        activeSince = null;
+      } else {
+        activeSince = Date.now();
+      }
+    };
+
+    const intervalId = window.setInterval(flushStudyTime, 60000);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("pagehide", flushStudyTime);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("pagehide", flushStudyTime);
+      flushStudyTime();
+    };
+  }, [pathname, user]);
+
   const handleLogout = () => {
     localStorage.removeItem("token");
     router.push("/login");
@@ -55,6 +114,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { name: "Chat", href: "/chat", icon: MessageSquare },
     { name: "Quizzes", href: "/quiz", icon: CheckSquare },
     { name: "Flashcards", href: "/flashcards", icon: BrainCircuit },
+    { name: "Viva Mode", href: "/viva", icon: Mic },
     { name: "Study Planner", href: "/planner", icon: Target },
     { name: "Analytics", href: "/analytics", icon: BarChart },
   ];

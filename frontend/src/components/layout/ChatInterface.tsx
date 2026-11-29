@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { API_REQUEST_TIMEOUT_MS, fetchApi, formatRequestError, getApiHeaders, getApiUrl } from "@/lib/api";
 import type { ChatMessage, ChatSource, ConversationResponse, SubjectResponse } from "@/lib/types";
 import { Button } from "@/components/ui/button";
+import { MarkdownContent } from "@/components/ui/MarkdownContent";
 import { Send, User as UserIcon, Bot, FileText, AlertCircle } from "lucide-react";
-import ReactMarkdown from "react-markdown";
 
 interface ChatStreamEvent {
   content?: string;
@@ -246,9 +246,11 @@ export default function ChatInterface({ conversationId, initialSubjectId, initia
                 <div className={`max-w-[80%] rounded-2xl p-4 ${
                   isUser ? "bg-blue-600 text-white rounded-tr-none" : "bg-gray-100 text-gray-900 rounded-tl-none"
                 }`}>
-                  <div className={isUser ? "text-white" : "text-sm leading-relaxed space-y-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:bg-gray-900 [&_pre]:text-gray-100 [&_pre]:p-3 [&_pre]:rounded-lg [&_pre]:overflow-x-auto [&_code]:bg-gray-200/70 [&_code]:px-1 [&_code]:rounded [&_pre_code]:bg-transparent [&_pre_code]:p-0"}>
-                    {isUser ? msg.content : <ReactMarkdown>{msg.content}</ReactMarkdown>}
-                  </div>
+                  {isUser ? (
+                    <div className="text-white">{msg.content}</div>
+                  ) : (
+                    <MarkdownContent content={msg.content} />
+                  )}
                   {msg.sources && msg.sources.length > 0 && (
                     <div className="mt-4 pt-3 border-t border-gray-200">
                       <p className="text-xs font-bold text-gray-500 uppercase mb-2">Sources</p>

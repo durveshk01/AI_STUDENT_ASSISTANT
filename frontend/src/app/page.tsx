@@ -76,7 +76,7 @@ export default function Home() {
           </div>
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-            <div className="group bg-white p-8 rounded-2xl border-2 border-gray-100 hover:border-blue-200 hover:shadow-lg transition-all duration-300">
+            <Link href="/chat/new" className="group block bg-white p-8 rounded-2xl border-2 border-gray-100 hover:border-blue-200 hover:shadow-lg transition-all duration-300">
               <div className="w-14 h-14 bg-blue-100 text-blue-600 rounded-2xl flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
                 <MessageSquare className="w-7 h-7" />
               </div>
@@ -85,9 +85,9 @@ export default function Home() {
               <div className="mt-4 text-sm text-blue-600 font-medium flex items-center gap-1">
                 Try it <ArrowRight className="w-3 h-3" />
               </div>
-            </div>
+            </Link>
 
-            <div className="group bg-white p-8 rounded-2xl border-2 border-gray-100 hover:border-green-200 hover:shadow-lg transition-all duration-300">
+            <Link href="/quiz" className="group block bg-white p-8 rounded-2xl border-2 border-gray-100 hover:border-green-200 hover:shadow-lg transition-all duration-300">
               <div className="w-14 h-14 bg-green-100 text-green-600 rounded-2xl flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
                 <CheckCircle className="w-7 h-7" />
               </div>
@@ -96,9 +96,9 @@ export default function Home() {
               <div className="mt-4 text-sm text-green-600 font-medium flex items-center gap-1">
                 Try it <ArrowRight className="w-3 h-3" />
               </div>
-            </div>
+            </Link>
 
-            <div className="group bg-white p-8 rounded-2xl border-2 border-gray-100 hover:border-purple-200 hover:shadow-lg transition-all duration-300">
+            <Link href="/flashcards" className="group block bg-white p-8 rounded-2xl border-2 border-gray-100 hover:border-purple-200 hover:shadow-lg transition-all duration-300">
               <div className="w-14 h-14 bg-purple-100 text-purple-600 rounded-2xl flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
                 <BrainCircuit className="w-7 h-7" />
               </div>
@@ -107,9 +107,9 @@ export default function Home() {
               <div className="mt-4 text-sm text-purple-600 font-medium flex items-center gap-1">
                 Try it <ArrowRight className="w-3 h-3" />
               </div>
-            </div>
+            </Link>
 
-            <div className="group bg-white p-8 rounded-2xl border-2 border-gray-100 hover:border-orange-200 hover:shadow-lg transition-all duration-300">
+            <Link href="/planner" className="group block bg-white p-8 rounded-2xl border-2 border-gray-100 hover:border-orange-200 hover:shadow-lg transition-all duration-300">
               <div className="w-14 h-14 bg-orange-100 text-orange-600 rounded-2xl flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
                 <Target className="w-7 h-7" />
               </div>
@@ -118,9 +118,9 @@ export default function Home() {
               <div className="mt-4 text-sm text-orange-600 font-medium flex items-center gap-1">
                 Try it <ArrowRight className="w-3 h-3" />
               </div>
-            </div>
+            </Link>
 
-            <div className="group bg-white p-8 rounded-2xl border-2 border-gray-100 hover:border-red-200 hover:shadow-lg transition-all duration-300">
+            <Link href="/viva" className="group block bg-white p-8 rounded-2xl border-2 border-gray-100 hover:border-red-200 hover:shadow-lg transition-all duration-300">
               <div className="w-14 h-14 bg-red-100 text-red-600 rounded-2xl flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
                 <Zap className="w-7 h-7" />
               </div>
@@ -129,9 +129,9 @@ export default function Home() {
               <div className="mt-4 text-sm text-red-600 font-medium flex items-center gap-1">
                 Try it <ArrowRight className="w-3 h-3" />
               </div>
-            </div>
+            </Link>
 
-            <div className="group bg-white p-8 rounded-2xl border-2 border-gray-100 hover:border-indigo-200 hover:shadow-lg transition-all duration-300">
+            <Link href="/subjects" className="group block bg-white p-8 rounded-2xl border-2 border-gray-100 hover:border-indigo-200 hover:shadow-lg transition-all duration-300">
               <div className="w-14 h-14 bg-indigo-100 text-indigo-600 rounded-2xl flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
                 <BookOpen className="w-7 h-7" />
               </div>
@@ -140,7 +140,7 @@ export default function Home() {
               <div className="mt-4 text-sm text-indigo-600 font-medium flex items-center gap-1">
                 Try it <ArrowRight className="w-3 h-3" />
               </div>
-            </div>
+            </Link>
           </div>
         </div>
       </section>
@@ -360,7 +360,7 @@ export default function Home() {
           </div>
         </div>
         <div className="mt-8 pt-8 border-t text-center text-sm text-gray-400">
-          © 2024 AI-Powered Study Assistant. Built for the future of learning.
+          © 2026 AI-Powered Study Assistant. Built for the future of learning.
         </div>
       </footer>
     </div>
