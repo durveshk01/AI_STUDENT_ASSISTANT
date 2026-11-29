@@ -1,68 +1,109 @@
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
-import { BrainCircuit, BookOpen, CheckCircle, Target, MessageSquare, Sparkles, Upload, ArrowRight, Zap, Shield, Clock } from "lucide-react";
+import { DemoLaunchButton } from "@/components/ui/DemoLaunchButton";
+import {
+  BrainCircuit,
+  BookOpen,
+  CheckCircle,
+  Target,
+  MessageSquare,
+  Sparkles,
+  Upload,
+  ArrowRight,
+  Zap,
+  Shield,
+  Clock,
+  ExternalLink,
+} from "lucide-react";
+
+const GITHUB_URL = "https://github.com/durveshk01/AI_STUDENT_ASSISTANT";
 
 export default function Home() {
   return (
     <div className="flex flex-col min-h-screen">
       {/* Header */}
-      <header className="sticky top-0 z-50 flex items-center justify-between px-6 py-4 bg-white/80 backdrop-blur-md border-b">
-        <div className="flex items-center gap-2 text-xl font-bold text-blue-600">
-          <BrainCircuit className="w-8 h-8" />
+      <header className="sticky top-0 z-50 flex items-center justify-between px-4 sm:px-6 py-4 bg-white/85 backdrop-blur-md border-b border-gray-100">
+        <Link href="/" className="flex items-center gap-2.5 text-xl font-bold text-gray-900">
+          <span className="p-1.5 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm">
+            <BrainCircuit className="w-6 h-6" />
+          </span>
           <span>Study Assistant</span>
-        </div>
-        <nav className="hidden md:flex items-center gap-8 text-sm text-gray-600">
+        </Link>
+        <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-gray-600">
           <a href="#features" className="hover:text-gray-900 transition-colors">Features</a>
           <a href="#how-it-works" className="hover:text-gray-900 transition-colors">How It Works</a>
           <a href="#demo" className="hover:text-gray-900 transition-colors">Demo</a>
+          <a
+            href={GITHUB_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 hover:text-gray-900 transition-colors"
+          >
+            GitHub <ExternalLink className="w-3.5 h-3.5" />
+          </a>
         </nav>
-        <div className="flex gap-3">
-          <Link href="/login" className={buttonVariants({ variant: "ghost" })}>Log in</Link>
-          <Link href="/register" className={buttonVariants()}>Get Started Free</Link>
+        <div className="flex items-center gap-2 sm:gap-3">
+          <Link href="/login" className={buttonVariants({ variant: "ghost", size: "sm" })}>Log in</Link>
+          <DemoLaunchButton label="Live Demo" variant="outline" size="sm" className="hidden sm:inline-flex" />
+          <Link href="/register" className={buttonVariants({ size: "sm" })}>Get Started</Link>
         </div>
       </header>
 
       {/* Hero Section */}
-      <section className="flex flex-col items-center justify-center px-4 py-24 md:py-32 text-center bg-gradient-to-b from-blue-50 via-white to-white">
-        <div className="inline-flex items-center gap-2 px-4 py-2 bg-blue-100 text-blue-700 rounded-full text-sm font-medium mb-6">
-          <Sparkles className="w-4 h-4" />
-          Powered by Google Gemini AI
+      <section className="relative overflow-hidden flex flex-col items-center justify-center px-4 py-20 md:py-28 text-center bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-blue-100/75 via-indigo-50/40 to-white">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,#8080800d_1px,transparent_1px),linear-gradient(to_bottom,#8080800d_1px,transparent_1px)] bg-[size:24px_24px]"
+        />
+        <div className="relative z-10 flex flex-col items-center">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-white/90 border border-blue-200/80 text-blue-700 rounded-full text-sm font-medium mb-6 shadow-sm">
+            <Sparkles className="w-4 h-4 text-blue-600" />
+            <span>RAG + pgvector • Google Gemini Flash • Next.js 16 &amp; FastAPI</span>
+          </div>
+          <h1 className="text-4xl sm:text-5xl md:text-7xl font-extrabold tracking-tight text-gray-900 max-w-4xl leading-[1.1]">
+            Study Smarter With Your Own{" "}
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600">
+              AI Tutor
+            </span>
+          </h1>
+          <p className="mt-6 text-lg md:text-xl text-gray-600 max-w-2xl leading-relaxed">
+            Upload your PDFs, DOCX slides, and notes. Chat with cited page references and KaTeX math rendering, practice oral Viva exams, take adaptive quizzes, and track real analytics.
+          </p>
+          <div className="mt-9 flex flex-col sm:flex-row items-center gap-4">
+            <DemoLaunchButton
+              label="Launch Live Demo"
+              size="lg"
+              className="text-base px-8 py-6 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-lg shadow-blue-500/25"
+            />
+            <Link href="/register" className={buttonVariants({ variant: "outline", size: "lg", className: "text-base px-8 py-6 bg-white" })}>
+              Create Free Account
+            </Link>
+            <a href="#demo" className="text-sm font-semibold text-gray-600 hover:text-blue-600 px-3 py-2 transition-colors">
+              See Interactive Preview ↓
+            </a>
+          </div>
+          <p className="mt-4 text-sm text-gray-500">One-click shared demo workspace available • No credit card required</p>
         </div>
-        <h1 className="text-5xl md:text-7xl font-extrabold tracking-tight text-gray-900 max-w-4xl leading-tight">
-          Study Smarter With Your Own <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600">AI Tutor</span>
-        </h1>
-        <p className="mt-6 text-xl text-gray-600 max-w-2xl leading-relaxed">
-          Upload your notes and PDFs. Ask questions, generate quizzes, create flashcards, and build study plans — all powered by AI that actually reads your material.
-        </p>
-        <div className="mt-10 flex flex-col sm:flex-row gap-4">
-          <Link href="/register" className={buttonVariants({ size: "lg", className: "text-lg px-8 py-6 shadow-lg shadow-blue-500/25" })}>
-            Start Studying Free
-          </Link>
-          <a href="#demo" className={buttonVariants({ variant: "outline", size: "lg", className: "text-lg px-8 py-6" })}>
-            See Demo ↓
-          </a>
-        </div>
-        <p className="mt-4 text-sm text-gray-400">No credit card required • Free forever for students</p>
       </section>
 
-      {/* Trusted Stats */}
-      <section className="py-12 bg-gray-50 border-y">
+      {/* Trusted Architecture Highlights */}
+      <section className="py-10 bg-white border-y border-gray-100">
         <div className="max-w-5xl mx-auto px-4 grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
           <div>
-            <div className="text-3xl font-bold text-gray-900">RAG</div>
-            <div className="text-sm text-gray-500 mt-1">AI retrieval system</div>
+            <div className="text-2xl sm:text-3xl font-extrabold text-gray-900">3072-d</div>
+            <div className="text-sm text-gray-500 mt-1">pgvector semantic search</div>
           </div>
           <div>
-            <div className="text-3xl font-bold text-gray-900">PDF</div>
-            <div className="text-sm text-gray-500 mt-1">Document processing</div>
+            <div className="text-2xl sm:text-3xl font-extrabold text-gray-900">SSE + KaTeX</div>
+            <div className="text-sm text-gray-500 mt-1">Streaming math &amp; citations</div>
           </div>
           <div>
-            <div className="text-3xl font-bold text-gray-900">Vector</div>
-            <div className="text-sm text-gray-500 mt-1">Semantic search</div>
+            <div className="text-2xl sm:text-3xl font-extrabold text-gray-900">Oral Viva</div>
+            <div className="text-sm text-gray-500 mt-1">Voice &amp; graded feedback</div>
           </div>
           <div>
-            <div className="text-3xl font-bold text-gray-900">Gemini</div>
-            <div className="text-sm text-gray-500 mt-1">AI powered</div>
+            <div className="text-2xl sm:text-3xl font-extrabold text-gray-900">Auto-Failover</div>
+            <div className="text-sm text-gray-500 mt-1">Multi-model Gemini resilience</div>
           </div>
         </div>
       </section>
@@ -233,14 +274,14 @@ export default function Home() {
               <div className="flex justify-start">
                 <div className="bg-white border px-5 py-4 rounded-2xl rounded-bl-md max-w-lg text-sm shadow-sm">
                   <p>✅ Quiz generated! 5 MCQ questions on <strong>Cell Division</strong> (Medium difficulty).</p>
-                  <p className="text-blue-600 font-medium mt-2 cursor-pointer">→ Open Quiz</p>
+                  <Link href="/quiz" className="text-blue-600 font-medium mt-2 inline-block hover:underline">→ Open Quiz</Link>
                 </div>
               </div>
             </div>
           </div>
 
           {/* Demo Cards */}
-          <div className="grid md:grid-cols-3 gap-6 mt-12 max-w-4xl mx-auto">
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mt-12 max-w-6xl mx-auto">
             <div className="bg-gradient-to-br from-green-50 to-white p-6 rounded-2xl border-2 border-green-100">
               <div className="text-3xl mb-3">📝</div>
               <h4 className="font-bold text-lg mb-2">Quiz Preview</h4>
@@ -261,6 +302,18 @@ export default function Home() {
                 <p className="font-medium">What is Meiosis?</p>
               </div>
               <p className="text-xs text-gray-500 text-center mt-3">Click to flip • Rate: Easy / Hard / Forgot</p>
+            </div>
+
+            <div className="bg-gradient-to-br from-red-50 to-white p-6 rounded-2xl border-2 border-red-100">
+              <div className="text-3xl mb-3">🎤</div>
+              <h4 className="font-bold text-lg mb-2">Viva Mode Preview</h4>
+              <div className="bg-white p-3 rounded-xl border border-red-200 text-sm space-y-2">
+                <p className="text-gray-700 font-medium">&ldquo;Why does tail pointer enable O(1) insert?&rdquo;</p>
+                <span className="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">
+                  Score: 95/100
+                </span>
+              </div>
+              <p className="text-xs text-gray-500 mt-3">Voice input + missing-concept critique</p>
             </div>
 
             <div className="bg-gradient-to-br from-orange-50 to-white p-6 rounded-2xl border-2 border-orange-100">
@@ -321,7 +374,12 @@ export default function Home() {
           <h2 className="text-4xl font-extrabold">Ready to Study Smarter?</h2>
           <p className="mt-4 text-lg text-blue-100">Create your free account and upload your first PDF in under 60 seconds.</p>
           <div className="mt-10 flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/register" className={buttonVariants({ size: "lg", className: "text-lg px-10 py-6 bg-white text-blue-600 hover:bg-gray-100 shadow-xl" })}>
+            <DemoLaunchButton
+              label="Try Live Demo Workspace"
+              size="lg"
+              className="text-lg px-10 py-6 bg-white text-blue-600 hover:bg-gray-100 shadow-xl"
+            />
+            <Link href="/register" className={buttonVariants({ variant: "outline", size: "lg", className: "text-lg px-10 py-6 bg-transparent border-white/50 text-white hover:bg-white/15 hover:text-white" })}>
               Create Free Account
             </Link>
           </div>
@@ -355,8 +413,16 @@ export default function Home() {
               <li>FastAPI + Python</li>
               <li>PostgreSQL + pgvector</li>
               <li>Google Gemini AI</li>
-              <li>Docker</li>
+              <li>Docker &amp; Recharts</li>
             </ul>
+            <a
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-sm text-blue-600 hover:underline mt-4 font-medium"
+            >
+              View Source on GitHub <ExternalLink className="w-3.5 h-3.5" />
+            </a>
           </div>
         </div>
         <div className="mt-8 pt-8 border-t text-center text-sm text-gray-400">

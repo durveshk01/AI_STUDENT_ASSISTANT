@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { fetchApi, warmApi } from "@/lib/api";
+import { BrainCircuit } from "lucide-react";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -69,9 +70,17 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gray-50">
-      <div className="w-full max-w-md p-8 space-y-6 bg-white rounded-xl shadow-md">
-        <h1 className="text-2xl font-bold text-center">Login to Study Assistant</h1>
+    <div className="flex items-center justify-center min-h-screen px-4 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-blue-50 via-slate-50 to-white">
+      <div className="w-full max-w-md p-8 space-y-6 bg-white rounded-2xl shadow-lg border border-gray-100">
+        <div className="text-center space-y-2">
+          <Link href="/" className="inline-flex items-center gap-2 text-lg font-bold text-blue-600 hover:opacity-90">
+            <span className="p-1.5 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white">
+              <BrainCircuit className="w-5 h-5" />
+            </span>
+            <span>Study Assistant</span>
+          </Link>
+          <h1 className="text-2xl font-bold text-gray-900">Login to Study Assistant</h1>
+        </div>
         {loading && (
           <p role="status" aria-live="polite" className="text-sm text-center text-gray-600">
             {apiStatus === "ready"
